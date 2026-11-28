@@ -3,10 +3,12 @@
 Made for WoW version 1.12 servers with cross-faction enabled.
 
 Main assignment UI frame:
-<img width="698" height="199" alt="1" src="https://github.com/user-attachments/assets/5e3b2e78-c7c3-4a74-8540-964c473e7b09" />
+
+![Main assignment UI](első_kép_linkje)
 
 BuffBar:
-<img width="130" height="318" alt="2" src="https://github.com/user-attachments/assets/47b32f3f-937e-41e9-85e0-2befc9180699" />
+
+![BuffBar](második_kép_linkje)
 
 ## Installation
 
