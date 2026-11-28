@@ -2,11 +2,10 @@
 
 Made for WoW version 1.12 servers with cross-faction enabled.
 
-Main assignment UI frame:
-
 **Main assignment UI frame:**
 
 <img width="698" height="199" alt="Main assignment UI" src="https://github.com/user-attachments/assets/d1fe62c3-5679-45d7-86e6-a8149b18d1cf" />
+
 
 **BuffBar:**
 
