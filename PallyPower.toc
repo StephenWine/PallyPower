@@ -1,6 +1,7 @@
 ## Interface: 11200
 ## Title: PallyPower
-## Author: Aznamir
+## Author: StephenWine
+## Version: 1.12
 ## DefaultState: Enabled
 ## LoadOnDemand: 0
 ## SavedVariablesPerCharacter: PP_PerUser,PallyPower_Assignments,PP_SavedTimers
