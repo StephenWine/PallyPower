@@ -20,9 +20,10 @@ Made for WoW version 1.12 servers with cross-faction enabled.
 ## Slash Commands
 
 | Command | Description |
-| /pp or /pallypower | Toggle the main assignment UI frame |
-| /pp report | Print current blessing/aura assignments to raid or party chat |
-| /pp debug | Toggle debug mode (prints diagnostic info to chat) |
+| :--- | :--- |
+| `/pp` or `/pallypower` | Toggle the main assignment UI frame |
+| `/pp report` | Print current blessing/aura assignments to raid or party chat |
+| `/pp debug` | Toggle debug mode (prints diagnostic info to chat) |
 
 ## Features
 
