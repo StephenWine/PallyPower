@@ -112,6 +112,10 @@ function PallyPower_OnEvent(event)
 
   if (event=="PLAYER_ENTERING_WORLD" or event=="PARTY_MEMBERS_CHANGED" or event=="RAID_ROSTER_UPDATE") then
     PallyPower_ScanSpells();
+    if GetNumRaidMembers() > 0 or GetNumPartyMembers() > 0 then
+      PallyPower_SendSelf();
+      PallyPower_RequestSend();
+    end
     PP_NextScan = 0.2;
     PallyPower_UpdateUI();
   end
@@ -474,9 +478,9 @@ end
 
 function PallyPower_SendMessage(msg)
   if GetNumRaidMembers() == 0 then
-    SendAddonMessage(PP_PREFIX, msg, "PARTY", UnitName("player"));
+    SendAddonMessage(PP_PREFIX, msg, "PARTY");
   else
-    SendAddonMessage(PP_PREFIX, msg, "RAID", UnitName("player"));
+    SendAddonMessage(PP_PREFIX, msg, "RAID");
   end
 end
 
