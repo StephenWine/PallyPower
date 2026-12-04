@@ -1,4 +1,5 @@
 local initalized = false
+local IS_114 = (type(select) == "function")
 
 BINDING_HEADER_PALLYPOWER_HEADER = "Pally Power";
 BINDING_NAME_TOGGLE = "Toggle Buff Bar";
@@ -60,59 +61,179 @@ Assignment = {};
 CurrentBuffs = {};
 PP_PREFIX = "PLPWR";
 
-local function PP_Debug(string)
-  if not string then string = "(nil)" end
+local function PP_Debug(str)
+  if not str then str = "(nil)" end
   if (PP_DebugEnabled) then
-    DEFAULT_CHAT_FRAME:AddMessage("[PP] "..string,1,0,0);
+    DEFAULT_CHAT_FRAME:AddMessage("[PP] "..str,1,0,0);
   end
 end
 
-function PallyPower_OnLoad()
-  this:RegisterEvent("SPELLS_CHANGED");
-  this:RegisterEvent("PLAYER_ENTERING_WORLD");
-  this:RegisterEvent("CHAT_MSG_ADDON");
-  this:RegisterEvent("CHAT_MSG_COMBAT_FRIENDLY_DEATH");
-  this:RegisterEvent("PLAYER_LOGIN");
-  this:RegisterEvent("PARTY_MEMBERS_CHANGED");
-  this:RegisterEvent("RAID_ROSTER_UPDATE");
-  this:RegisterEvent("SPELLCAST_STOP");
-  this:RegisterEvent("SPELLCAST_FAILED");
-  this:RegisterEvent("SPELLCAST_INTERRUPTED");
-  this:SetBackdropColor(0.0, 0.0, 0.0, 0.5);
-  this:SetScale(1);
+local function PP_StripRealm(name)
+  if not name then return nil end
+  local _, _, shortName = string.find(name, "^([^%-]+)")
+  return shortName or name
+end
+
+local function PP_GetNumRaid()
+  if GetNumGroupMembers and IsInRaid then
+    if IsInRaid() then
+      return GetNumGroupMembers()
+    else
+      return 0
+    end
+  end
+  return GetNumRaidMembers()
+end
+
+local function PP_GetNumParty()
+  if GetNumSubgroupMembers then
+    return GetNumSubgroupMembers()
+  end
+  return GetNumPartyMembers()
+end
+
+local function PP_GetSpellName(i)
+  if GetSpellBookItemName then
+    return GetSpellBookItemName(i, BOOKTYPE_SPELL)
+  end
+  return GetSpellName(i, BOOKTYPE_SPELL)
+end
+
+local function PP_GetContainerNumSlots(bag)
+  if C_Container and C_Container.GetContainerNumSlots then
+    return C_Container.GetContainerNumSlots(bag)
+  end
+  return GetContainerNumSlots(bag)
+end
+
+local function PP_GetContainerItemLink(bag, slot)
+  if C_Container and C_Container.GetContainerItemLink then
+    return C_Container.GetContainerItemLink(bag, slot)
+  end
+  return GetContainerItemLink(bag, slot)
+end
+
+local function PP_GetContainerItemCount(bag, slot)
+  if C_Container and C_Container.GetContainerItemInfo then
+    local info = C_Container.GetContainerItemInfo(bag, slot)
+    if info and info.stackCount then
+      return info.stackCount
+    end
+    return 0
+  end
+  local _, count = GetContainerItemInfo(bag, slot)
+  return count or 0
+end
+
+local function PP_GetUnitBuffIcon(unit, index)
+  if C_UnitAuras and C_UnitAuras.GetBuffDataByIndex then
+    local aura = C_UnitAuras.GetBuffDataByIndex(unit, index, "HELPFUL")
+    if aura then return aura.icon end
+    return nil
+  end
+  local a1, a2 = UnitBuff(unit, index)
+  if not a1 then return nil end
+  if type(a2) == "string" and string.find(a2, "Icons") then
+    return a2
+  end
+  return a1
+end
+
+function PallyPower_ApplyBackdrop(frame, edgeSize, tileSize, inset)
+  local target = frame or this
+  if not target then return end
+  if IS_114 and Mixin and BackdropTemplateMixin and not target.SetBackdrop then
+    Mixin(target, BackdropTemplateMixin)
+  end
+  if target.SetBackdrop then
+    target:SetBackdrop({
+      bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+      edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+      tile = true,
+      tileSize = tileSize or 16,
+      edgeSize = edgeSize or 16,
+      insets = { left = inset or 5, right = inset or 5, top = inset or 5, bottom = inset or 5 }
+    })
+    target:SetBackdropColor(0.0, 0.0, 0.0, 0.5)
+  end
+end
+
+function PallyPower_OnLoad(frame)
+  local selfFrame = frame or this
+  if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
+    C_ChatInfo.RegisterAddonMessagePrefix(PP_PREFIX)
+  elseif RegisterAddonMessagePrefix then
+    RegisterAddonMessagePrefix(PP_PREFIX)
+  end
+
+  selfFrame:RegisterEvent("SPELLS_CHANGED");
+  selfFrame:RegisterEvent("PLAYER_ENTERING_WORLD");
+  selfFrame:RegisterEvent("CHAT_MSG_ADDON");
+  selfFrame:RegisterEvent("PLAYER_LOGIN");
+  selfFrame:RegisterEvent("SPELLCAST_STOP");
+  selfFrame:RegisterEvent("SPELLCAST_FAILED");
+  selfFrame:RegisterEvent("SPELLCAST_INTERRUPTED");
+
+  if IS_114 then
+    selfFrame:RegisterEvent("GROUP_ROSTER_UPDATE");
+    selfFrame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED");
+    selfFrame:RegisterEvent("UNIT_SPELLCAST_FAILED");
+    selfFrame:RegisterEvent("UNIT_SPELLCAST_INTERRUPTED");
+  else
+    selfFrame:RegisterEvent("CHAT_MSG_COMBAT_FRIENDLY_DEATH");
+    selfFrame:RegisterEvent("PARTY_MEMBERS_CHANGED");
+    selfFrame:RegisterEvent("RAID_ROSTER_UPDATE");
+  end
+
+  PallyPower_ApplyBackdrop(selfFrame, 16, 16, 5);
+  selfFrame:SetScale(1);
+
+  selfFrame:SetScript("OnEvent", function(a1, a2, a3, a4, a5, a6)
+    if type(a1) == "table" then
+      PallyPower_OnEvent(a2, a3, a4, a5, a6)
+    else
+      PallyPower_OnEvent(a1, a2, a3, a4, a5)
+    end
+  end)
+
   SlashCmdList["PALLYPOWER"] = function(msg)
     PallyPower_SlashCommandHandler(msg)
   end
 end
 
 function PallyPower_OnUpdate(tdiff)
+  local elapsed = tdiff
+  if type(elapsed) == "table" then
+    elapsed = arg1 or 0
+  elseif not elapsed then
+    elapsed = arg1 or 0
+  end
   if (not PP_PerUser.scanfreq) then
     PP_PerUser.scanfreq = 10;
     PP_PerUser.scanperframe = 1;
   end
-  PP_NextScan = PP_NextScan - tdiff
+  PP_NextScan = PP_NextScan - elapsed
   if PP_NextScan < 0 and PP_IsPally then
     PP_Debug("Scanning");
     PallyPower_ScanRaid()
     PallyPower_UpdateUI()
   end
-  for i,k in LastCast do LastCast[i] = k - tdiff end
+  for i, k in LastCast do LastCast[i] = k - elapsed end
 end
 
-function PallyPower_OnEvent(event)
-  local type, id;
-  if (event=="SPELLS_CHANGED" or event=="PLAYER_ENTERING_WORLD") then
+function PallyPower_OnEvent(event, a1, a2, a3, a4)
+  local pname = UnitName("player")
+  if (event == "SPELLS_CHANGED" or event == "PLAYER_ENTERING_WORLD") then
     PallyPower_ScanSpells()
   end
   
-  if (event=="PLAYER_ENTERING_WORLD" and (not PallyPower_Assignments[UnitName("player")])) then
-    PallyPower_Assignments[UnitName("player")] = {};
-    if UnitName("player") == "Aznamir" then PP_DebugEnabled = true end    
+  if (event == "PLAYER_ENTERING_WORLD" and (not PallyPower_Assignments[pname])) then
+    PallyPower_Assignments[pname] = {};
   end
 
-  if (event=="PLAYER_ENTERING_WORLD" or event=="PARTY_MEMBERS_CHANGED" or event=="RAID_ROSTER_UPDATE") then
+  if (event == "PLAYER_ENTERING_WORLD" or event == "PARTY_MEMBERS_CHANGED" or event == "RAID_ROSTER_UPDATE" or event == "GROUP_ROSTER_UPDATE") then
     PallyPower_ScanSpells();
-    if GetNumRaidMembers() > 0 or GetNumPartyMembers() > 0 then
+    if PP_GetNumRaid() > 0 or PP_GetNumParty() > 0 then
       PallyPower_SendSelf();
       PallyPower_RequestSend();
     end
@@ -120,11 +241,11 @@ function PallyPower_OnEvent(event)
     PallyPower_UpdateUI();
   end
 
-  if event=="CHAT_MSG_ADDON" and arg1==PP_PREFIX and (arg3=="PARTY" or arg3=="RAID") then
-    PallyPower_ParseMessage(arg4, arg2)
+  if event == "CHAT_MSG_ADDON" and a1 == PP_PREFIX and (a3 == "PARTY" or a3 == "RAID") then
+    PallyPower_ParseMessage(PP_StripRealm(a4), a2)
   end
 
-  if event=="CHAT_MSG_COMBAT_FRIENDLY_DEATH" and PP_NextScan > 1 then
+  if event == "CHAT_MSG_COMBAT_FRIENDLY_DEATH" and PP_NextScan > 1 then
     PP_NextScan = 1
   end
   
@@ -143,24 +264,24 @@ function PallyPower_OnEvent(event)
     PallyPower_UpdateUI();
   end
 
-  if event == "SPELLCAST_STOP" and PP_PendingCast then
+  if (event == "SPELLCAST_STOP" or (event == "UNIT_SPELLCAST_SUCCEEDED" and a1 == "player")) and PP_PendingCast then
     local p = PP_PendingCast;
     local key = p.buffID..p.classID;
-    LastCast[key] = 15 * 60;
+    local dur = p.duration or (15 * 60);
+    LastCast[key] = dur;
     if not PP_SavedTimers then PP_SavedTimers = {} end
-    PP_SavedTimers[key] = GetTime() + (15 * 60);
+    PP_SavedTimers[key] = GetTime() + dur;
     if not LastCastOn[p.classID] then LastCastOn[p.classID] = {} end
     tinsert(LastCastOn[p.classID], p.unit);
-    PallyPower_ShowFeedback(format(PallyPower_Casting, PallyPower_BlessingID[p.buffID], PallyPower_ClassID[p.classID], p.name), 0.0, 1.0, 0.0);
+    PallyPower_ShowFeedback(format(PallyPower_Casting, p.spellLabel or PallyPower_BlessingID[p.buffID], PallyPower_ClassID[p.classID], p.name), 0.0, 1.0, 0.0);
     PP_NextScan = 0.5;
     PP_PendingCast = nil;
   end
 
-  if (event == "SPELLCAST_FAILED" or event == "SPELLCAST_INTERRUPTED") and PP_PendingCast then
+  if (event == "SPELLCAST_FAILED" or event == "SPELLCAST_INTERRUPTED" or ((event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_INTERRUPTED") and a1 == "player")) and PP_PendingCast then
     PP_PendingCast = nil;
   end
 end
-
 function PallyPower_SlashCommandHandler(msg)
   if (msg == "debug") then
     if PP_DebugEnabled then
@@ -180,22 +301,23 @@ function PallyPower_SlashCommandHandler(msg)
   end
   PallyPower_UpdateUI()
 end
+
 function PallyPower_Report()
   if PallyPower_CanControl(UnitName("player")) then
-    local type
-    if GetNumRaidMembers() > 0 then
-      type = "RAID"
+    local chType
+    if PP_GetNumRaid() > 0 then
+      chType = "RAID"
     else
-      type = "PARTY"
+      chType = "PARTY"
     end
-    PP_Debug(type);
-    SendChatMessage(PallyPower_Assignments1, type)
+    PP_Debug(chType);
+    SendChatMessage(PallyPower_Assignments1, chType)
     for name in AllPallys do
       local blessings
       local list = {}
       for j = 0, 5 do rawset(list, j, 0) end
       for id = 0, 8 do
-        local bid = PallyPower_Assignments[name][id]
+        local bid = PallyPower_Assignments[name] and PallyPower_Assignments[name][id]
         if bid and bid >= 0 then
           rawset(list, bid, list[bid] + 1)
         end
@@ -213,10 +335,10 @@ function PallyPower_Report()
       if not (blessings) then
         blessings = "Nothing"
       end
-      SendChatMessage(name ..": ".. blessings, type)
+      SendChatMessage(name ..": ".. blessings, chType)
       PP_Debug(name ..": ".. blessings)
     end
-    SendChatMessage(PallyPower_Assignments2, type)
+    SendChatMessage(PallyPower_Assignments2, chType)
   end
 end
 
@@ -224,8 +346,8 @@ function PallyPower_FormatTime(time)
   if not time or time < 0 then 
     return ""; 
   end
-  mins = floor(time / 60)
-  secs = time - (mins * 60)
+  local mins = floor(time / 60)
+  local secs = floor(time - (mins * 60))
   return string.format("%d:%02d", mins, secs);
 end
 
@@ -233,12 +355,11 @@ function PallyPowerGrid_Update()
   if not initalized then PallyPower_ScanSpells() end
   local i = 1;
   local numPallys = 0
-  local name,skills
   if PallyPowerFrame:IsVisible() then
     PallyPowerFrame:SetScale(PP_PerUser.scalemain);
-    for name,skills in AllPallys do
+    for name, skills in AllPallys do
       getglobal("PallyPowerFramePlayer"..i.."Name"):SetText(name)
-      getglobal("PallyPowerFramePlayer"..i.."Symbols"):SetText(skills["symbols"])
+      getglobal("PallyPowerFramePlayer"..i.."Symbols"):SetText(skills["symbols"] or "")
       getglobal("PallyPowerFramePlayer"..i.."Symbols"):SetTextColor(1,1,0.5)
       if (PallyPower_CanControl(name)) then
         getglobal("PallyPowerFramePlayer"..i.."Name"):SetTextColor(1,1,1)
@@ -254,7 +375,7 @@ function PallyPowerGrid_Update()
           getglobal("PallyPowerFramePlayer"..i.."Icon"..id):Show()
           getglobal("PallyPowerFramePlayer"..i.."Skill"..id):Show()
           local txt = "";
-          if (skills[id]["talent"] and (skills[id]["talent"]+0 > 0)) then 
+          if (skills[id]["talent"] and ((skills[id]["talent"] + 0) > 0)) then 
             txt = "+"..skills[id]["talent"] 
           end                  
           getglobal("PallyPowerFramePlayer"..i.."Skill"..id):SetText(txt)
@@ -274,11 +395,11 @@ function PallyPowerGrid_Update()
       numPallys = numPallys + 1
     end
     PallyPowerFrame:SetHeight(14 + 24 + 56 + (numPallys*70) + 22 )
-    for i = 1, 12 do
-       if i <= numPallys then
-         getglobal("PallyPowerFramePlayer"..i):Show()
+    for idx = 1, 12 do
+       if idx <= numPallys then
+         getglobal("PallyPowerFramePlayer"..idx):Show()
        else
-         getglobal("PallyPowerFramePlayer"..i):Hide()
+         getglobal("PallyPowerFramePlayer"..idx):Hide()
        end
     end
   end
@@ -287,7 +408,7 @@ end
 function PallyPower_UpdateUI()
   if not initalized then PallyPower_ScanSpells() end
   PallyPowerBuffBar:SetScale(PP_PerUser.scalebar);
-  if ((GetNumRaidMembers() == 0 and GetNumPartyMembers() == 0) or (not PP_IsPally )) then
+  if ((PP_GetNumRaid() == 0 and PP_GetNumParty() == 0) or (not PP_IsPally)) then
     PallyPowerBuffBar:Hide()
   else
     PallyPowerBuffBar:Show()
@@ -299,7 +420,13 @@ function PallyPower_UpdateUI()
       for class = 0, 8 do 
         local bid = rawget(assign, class)
         if (bid and bid ~= -1) then
-          getglobal("PallyPowerBuffBarBuff"..BuffNum.."ClassIcon"):SetTexture(PallyPower_ClassTexture[class]);
+          local cIcon = getglobal("PallyPowerBuffBarBuff"..BuffNum.."ClassIcon")
+          cIcon:SetTexture(PallyPower_ClassTexture[class]);
+          if class == 8 then
+            cIcon:SetTexCoord(0, 0.92, 0.08, 1)
+          else
+            cIcon:SetTexCoord(0, 1, 0, 1)
+          end
           getglobal("PallyPowerBuffBarBuff"..BuffNum.."BuffIcon"):SetTexture(BlessingIcon[bid]);
           local btn = getglobal("PallyPowerBuffBarBuff"..BuffNum);
           btn.classID = class;
@@ -360,69 +487,110 @@ function PallyPower_UpdateUI()
     PallyPowerBuffBar:SetHeight(30 + (34 * (BuffNum-1)));
   end
 end
+
 function PallyPower_ScanSpells()
     local RankInfo = {}
+    local LesserInfo = {}
     local i = 1
     while true do
-       local spellName, spellRank = GetSpellName(i, BOOKTYPE_SPELL)
+       local spellName, spellRank = PP_GetSpellName(i)
        if not spellName then
           do break end
        end
       
        if not spellRank or spellRank == "" then spellRank = PallyPower_Rank1 end
-       local _,_,bless = string.find(spellName, PallyPower_BlessingSpellSearch) 
-       if bless then
-          for id,name in PallyPower_BlessingID do
-            if name==bless then
-              local _,_,rank = string.find(spellRank, PallyPower_RankSearch);
+       local _, _, rank = string.find(spellRank, PallyPower_RankSearch)
+       local rankNum = (rank and (rank + 0)) or 1
+
+       local _, _, gBless = string.find(spellName, PallyPower_BlessingSpellSearch) 
+       if gBless then
+          for id, name in PallyPower_BlessingID do
+            if name == gBless then
               local rinfo = rawget(RankInfo, id)
-              if (rinfo and spellRank < rinfo["rank"]) then
-              else
+              if (not rinfo) or rankNum > ((rinfo["rank"] + 0) or 0) then
                 local entry = {};
-                entry["rank"] = rank;
+                entry["rank"] = ""..rankNum;
                 entry["id"] = i;
                 entry["name"] = name;
+                entry["spellName"] = spellName;
                 entry["talent"] = 0;
                 rawset(RankInfo, id, entry);
               end
             end
           end
-       end
-       i = i + 1
-    end	
-    local numTabs = GetNumTalentTabs();
-    for t=1, numTabs do
-      local numTalents = GetNumTalents(t);
-      for i=1, numTalents do
-        nameTalent, icon, iconx, icony, currRank, maxRank= GetTalentInfo(t,i);
-        local _,_,bless = string.find(nameTalent, PallyPower_BlessingTalentSearch) 
-        if bless then
-          initalized=true;
-          for id,name in PallyPower_BlessingID do
-            if name==bless then
-              local rinfo = rawget(RankInfo, id)
-              if (rinfo) then
-                rinfo["talent"] = currRank;
+       else
+          local _, _, lBless = string.find(spellName, PallyPower_LesserBlessingSpellSearch)
+          if lBless then
+            for id, name in PallyPower_BlessingID do
+              if name == lBless then
+                local linfo = rawget(LesserInfo, id)
+                if (not linfo) or rankNum > ((linfo["rank"] + 0) or 0) then
+                  local entry = {};
+                  entry["rank"] = ""..rankNum;
+                  entry["id"] = i;
+                  entry["name"] = name;
+                  entry["spellName"] = spellName;
+                  rawset(LesserInfo, id, entry);
+                end
               end
             end
           end
-        end              
+       end
+       i = i + 1
+    end
+
+    for id, lentry in LesserInfo do
+      if not rawget(RankInfo, id) then
+        local entry = {};
+        entry["rank"] = "0";
+        entry["id"] = lentry["id"];
+        entry["name"] = lentry["name"];
+        entry["spellName"] = lentry["spellName"];
+        entry["talent"] = 0;
+        entry["lesserOnly"] = true;
+        rawset(RankInfo, id, entry);
+      end
+      RankInfo[id]["lesser"] = lentry;
+    end
+
+    if GetNumTalentTabs and GetTalentInfo then
+      local numTabs = GetNumTalentTabs();
+      for t = 1, numTabs do
+        local numTalents = GetNumTalents(t);
+        for tid = 1, numTalents do
+          local nameTalent, _, _, _, currRank = GetTalentInfo(t, tid);
+          if nameTalent then
+            local _, _, bless = string.find(nameTalent, PallyPower_BlessingTalentSearch) 
+            if bless then
+              initalized = true;
+              for id, name in PallyPower_BlessingID do
+                if name == bless then
+                  local rinfo = rawget(RankInfo, id)
+                  if (rinfo) then
+                    rinfo["talent"] = currRank;
+                  end
+                end
+              end
+            end
+          end
+        end
       end
     end
-    _,class=UnitClass("player");
-    if class=="PALADIN" then
-      AllPallys[UnitName("player")] = RankInfo;
-      if initalized then PallyPower_SendSelf(); end
-      PP_IsPally = true
-    else
-      PP_Debug("I'm not a paladin?? "..class);
-      PP_IsPally = nil
-      initalized=true;
-    end
-    PallyPower_ScanInventory()
-end
 
-function PallyPower_Refresh()
+    local _, class = UnitClass("player");
+        if class == "PALADIN" then
+          AllPallys[UnitName("player")] = RankInfo;
+          initalized = true;
+          PallyPower_SendSelf();
+          PP_IsPally = true
+        else
+          PP_Debug("I'm not a paladin?? "..(class or "nil"));
+          PP_IsPally = nil
+          initalized = true;
+        end
+        PallyPower_ScanInventory()
+    end
+    function PallyPower_Refresh()
   AllPallys = {}
   PallyPower_ScanSpells()
   PallyPower_SendSelf()
@@ -431,9 +599,9 @@ function PallyPower_Refresh()
 end
 
 function PallyPower_Clear(fromupdate, who)
-  if not who then who=UnitName("player") end
+  if not who then who = UnitName("player") end
   for name, skills in PallyPower_Assignments do
-    if (PallyPower_CheckRaidLeader(who) or name==who) then
+    if (PallyPower_CheckRaidLeader(who) or name == who) then
       for class, id in PallyPower_Assignments[name] do
         rawset(PallyPower_Assignments[name], class, -1)
       end
@@ -451,20 +619,20 @@ function PallyPower_SendSelf()
   if not initalized then PallyPower_ScanSpells() end
   local pname = UnitName("player")
   if not AllPallys[pname] then return end
-  msg = "SELF "
+  local msg = "SELF "
   local RankInfo = AllPallys[pname]
-  for id=0, 5 do
+  for id = 0, 5 do
     local rinfo = rawget(RankInfo, id)
     if (not rinfo) then 
-      msg=msg.."nn";
+      msg = msg.."nn";
     else
-      msg = msg .. rinfo["rank"]
-      msg = msg .. rinfo["talent"]
+      msg = msg .. (rinfo["rank"] or "0")
+      msg = msg .. (rinfo["talent"] or "0")
     end
   end
   msg = msg .. "@"
   local assign = PallyPower_Assignments[pname]
-  for id=0, 8 do 
+  for id = 0, 8 do 
     local bid = assign and rawget(assign, id) or nil
     if (not bid) or bid == -1 then
       msg = msg .. "n"
@@ -477,35 +645,39 @@ function PallyPower_SendSelf()
 end
 
 function PallyPower_SendMessage(msg)
-  if GetNumRaidMembers() == 0 then
-    SendAddonMessage(PP_PREFIX, msg, "PARTY");
+  if PP_GetNumRaid() == 0 then
+    if PP_GetNumParty() > 0 then
+      SendAddonMessage(PP_PREFIX, msg, "PARTY");
+    end
   else
     SendAddonMessage(PP_PREFIX, msg, "RAID");
   end
 end
 
 function PallyPower_ParseMessage(sender, msg)
-    if not (sender == UnitName("player")) then
+    if sender and not (sender == UnitName("player")) then
       if msg == "REQ" then
         PallyPower_SendSelf()
       end
       if string.find(msg, "^SELF") then
         PallyPower_Assignments[sender] = {}
         AllPallys[sender] = {}
-        _, _, numbers, assign = string.find(msg, "SELF ([0-9n]*)@?([0-9n]*)")
-        for id = 0,5 do
-          rank = string.sub(numbers, id*2 + 1, id*2 + 1)
-          talent = string.sub(numbers, id*2 + 2, id * 2 + 2)
-          if not (rank == "n") then
-            local entry = {}
-            entry["rank"] = rank
-            entry["talent"] = talent
-            rawset(AllPallys[sender], id, entry)
+        local _, _, numbers, assign = string.find(msg, "SELF ([0-9n]*)@?([0-9n]*)")
+        if numbers then
+          for id = 0, 5 do
+            local rank = string.sub(numbers, id*2 + 1, id*2 + 1)
+            local talent = string.sub(numbers, id*2 + 2, id * 2 + 2)
+            if not (rank == "n" or rank == "") then
+              local entry = {}
+              entry["rank"] = rank
+              entry["talent"] = talent
+              rawset(AllPallys[sender], id, entry)
+            end
           end
         end
         if assign then 
-          for id = 0,8 do
-            tmp = string.sub(assign, id+1, id+1)
+          for id = 0, 8 do
+            local tmp = string.sub(assign, id+1, id+1)
             if (tmp == "n" or tmp == "") then tmp = -1 end
             rawset(PallyPower_Assignments[sender], id, tmp + 0)
           end
@@ -513,26 +685,26 @@ function PallyPower_ParseMessage(sender, msg)
         PallyPower_UpdateUI()
       end
       if string.find(msg, "^ASSIGN") then
-         _, _, name, class, skill = string.find(msg, "^ASSIGN (.*) (.*) (.*)") 
-         if (not(name==sender)) and (not PallyPower_CheckRaidLeader(sender)) then return false end
+         local _, _, name, class, skill = string.find(msg, "^ASSIGN (.*) (.*) (.*)") 
+         name = PP_StripRealm(name)
+         if (not(name == sender)) and (not PallyPower_CheckRaidLeader(sender)) then return false end
          if (not PallyPower_Assignments[name]) then PallyPower_Assignments[name] = {} end
-         class=class+0
-         skill=skill+0
-         rawset(PallyPower_Assignments[name], class, skill);
+         rawset(PallyPower_Assignments[name], class + 0, skill + 0);
          PallyPower_UpdateUI()
       end
       if string.find(msg, "^MASSIGN") then
-         _, _, name, skill = string.find(msg, "^MASSIGN (.*) (.*)") 
-         if (not(name==sender)) and (not PallyPower_CheckRaidLeader(sender)) then return false end
+         local _, _, name, skill = string.find(msg, "^MASSIGN (.*) (.*)") 
+         name = PP_StripRealm(name)
+         if (not(name == sender)) and (not PallyPower_CheckRaidLeader(sender)) then return false end
          if (not PallyPower_Assignments[name]) then PallyPower_Assignments[name] = {} end
-         skill=skill+0
-         for class=0, 8 do
+         skill = skill + 0
+         for class = 0, 8 do
            rawset(PallyPower_Assignments[name], class, skill);
          end
          PallyPower_UpdateUI()
       end
       if string.find(msg, "^SYMCOUNT ([0-9]*)") then
-         _, _, count = string.find(msg, "^SYMCOUNT ([0-9]*)")
+         local _, _, count = string.find(msg, "^SYMCOUNT ([0-9]*)")
          if AllPallys[sender] then
            AllPallys[sender]["symbols"] = count;
          else
@@ -544,6 +716,7 @@ function PallyPower_ParseMessage(sender, msg)
       end
    end
 end
+
 function PallyPower_ShowCredits()
    GameTooltip:SetOwner(this, "ANCHOR_TOPLEFT")
    GameTooltip:SetText(PallyPower_Credits1, 1, 1, 1)
@@ -614,9 +787,6 @@ function PallyPowerGridButton_OnEnter(btn)
 end
 
 function PallyPower_PerformCycleBackwards(pname, cls)
-  local shift = IsShiftKeyDown()
-  if shift then cls = 4 end
-
   local cur = rawget(PallyPower_Assignments[pname], cls)
   if not cur or cur == -1 then cur = 6 end
 
@@ -624,33 +794,23 @@ function PallyPower_PerformCycleBackwards(pname, cls)
 
   for test = cur - 1, -1, -1 do
     cur = test
-    if PallyPower_CanBuff(pname, test) and (PallyPower_NeedsBuff(cls, test) or shift) then
+    if PallyPower_CanBuff(pname, test) and PallyPower_NeedsBuff(cls, test) then
       break
     end
   end
 
-  if shift then
-    for idx = 0, 8 do
-      rawset(PallyPower_Assignments[pname], idx, cur)
-    end
-    PallyPower_SendMessage("MASSIGN "..pname.." "..cur)
-  else
-    rawset(PallyPower_Assignments[pname], cls, cur)
-    PallyPower_SendMessage("ASSIGN "..pname.." "..cls.." "..cur)
-  end
+  rawset(PallyPower_Assignments[pname], cls, cur)
+  PallyPower_SendMessage("ASSIGN "..pname.." "..cls.." "..cur)
 
   PallyPower_UpdateUI()
 end
 
 function PallyPower_PerformCycle(pname, cls)
-  local shift = IsShiftKeyDown()
-  if shift then cls = 4 end
-
   local cur = rawget(PallyPower_Assignments[pname], cls) or -1
   rawset(PallyPower_Assignments[pname], cls, -1)
 
   for test = cur + 1, 6 do
-    if PallyPower_CanBuff(pname, test) and (PallyPower_NeedsBuff(cls, test) or shift) then
+    if PallyPower_CanBuff(pname, test) and PallyPower_NeedsBuff(cls, test) then
       cur = test
       break
     end
@@ -658,15 +818,8 @@ function PallyPower_PerformCycle(pname, cls)
 
   if cur == 6 then cur = -1 end
 
-  if shift then
-    for idx = 0, 8 do
-      rawset(PallyPower_Assignments[pname], idx, cur)
-    end
-    PallyPower_SendMessage("MASSIGN "..pname.." "..cur)
-  else
-    rawset(PallyPower_Assignments[pname], cls, cur)
-    PallyPower_SendMessage("ASSIGN "..pname.." "..cls.." "..cur)
-  end
+  rawset(PallyPower_Assignments[pname], cls, cur)
+  PallyPower_SendMessage("ASSIGN "..pname.." "..cls.." "..cur)
 
   PallyPower_UpdateUI()
 end
@@ -676,7 +829,7 @@ function PallyPower_CanBuff(pname, test)
   local pdata = AllPallys[pname]
   if not pdata then return false end
   local bdata = rawget(pdata, test)
-  if (not bdata) or (bdata["rank"] == 0) then return false end
+  if not bdata then return false end
   return true
 end
 
@@ -693,10 +846,10 @@ function PallyPower_NeedsBuff(cls, test)
 end
 
 function PallyPower_CheckRaidLeader(nick)
-  local rnum = GetNumRaidMembers()
+  local rnum = PP_GetNumRaid()
   if rnum == 0 then
-    for idx = 1, GetNumPartyMembers() do
-      if nick == UnitName("party"..idx) and UnitIsPartyLeader("party"..idx) then
+    for idx = 1, PP_GetNumParty() do
+      if nick == PP_StripRealm(UnitName("party"..idx)) and UnitIsPartyLeader("party"..idx) then
         return true
       end
     end
@@ -704,7 +857,7 @@ function PallyPower_CheckRaidLeader(nick)
   end
   for idx = 1, rnum do
     local name, rank = GetRaidRosterInfo(idx)
-    if rank >= 1 and name == nick then
+    if rank >= 1 and PP_StripRealm(name) == nick then
       return true
     end
   end
@@ -712,21 +865,26 @@ function PallyPower_CheckRaidLeader(nick)
 end
 
 function PallyPower_CanControl(pname)
-  return (IsPartyLeader() or IsRaidLeader() or IsRaidOfficer() or (pname == UnitName("player")))
+  if IsPartyLeader and IsPartyLeader() then return true end
+  if IsRaidLeader and IsRaidLeader() then return true end
+  if IsRaidOfficer and IsRaidOfficer() then return true end
+  if UnitIsGroupLeader and UnitIsGroupLeader("player") then return true end
+  if UnitIsGroupAssistant and UnitIsGroupAssistant("player") then return true end
+  return (pname == UnitName("player"))
 end
+
 function PallyPower_ScanInventory()
   if not PP_IsPally then return end
   PP_Debug("Scanning for symbols")
   local oldcount = PP_Symbols
   PP_Symbols = 0
   for bag = 0, 4 do
-    local bagslots = GetContainerNumSlots(bag)
+    local bagslots = PP_GetContainerNumSlots(bag)
     if bagslots then
       for slot = 1, bagslots do
-        local link = GetContainerItemLink(bag, slot)
+        local link = PP_GetContainerItemLink(bag, slot)
         if link and string.find(link, PallyPower_Symbol) then
-          local _, count = GetContainerItemInfo(bag, slot)
-          PP_Symbols = PP_Symbols + count
+          PP_Symbols = PP_Symbols + PP_GetContainerItemCount(bag, slot)
         end
       end
     end
@@ -734,9 +892,10 @@ function PallyPower_ScanInventory()
   if PP_Symbols ~= oldcount then
     PallyPower_SendMessage("SYMCOUNT "..PP_Symbols)
   end
-  AllPallys[UnitName("player")]["symbols"] = PP_Symbols
+  if AllPallys[UnitName("player")] then
+    AllPallys[UnitName("player")]["symbols"] = PP_Symbols
+  end
 end
-
 PP_ScanInfo = nil
 
 function PallyPower_ScanRaid()
@@ -744,46 +903,50 @@ function PallyPower_ScanRaid()
   if not PP_ScanInfo then
     PP_Scanners = {}
     PP_ScanInfo = {}
-    local rnum = GetNumRaidMembers()
+    local rnum = PP_GetNumRaid()
     if rnum > 0 then
       for idx = 1, rnum do
         tinsert(PP_Scanners, "raid"..idx)
       end
     else
       tinsert(PP_Scanners, "player")
-      for idx = 1, GetNumPartyMembers() do
+      for idx = 1, PP_GetNumParty() do
         tinsert(PP_Scanners, "party"..idx)
       end
     end
   end
 
   local tests = PP_PerUser.scanperframe or 1
-  if GetNumRaidMembers() > 0 then
+  if PP_GetNumRaid() > 0 then
     tests = 40
   end
-   
+
   while getn(PP_Scanners) > 0 do
     local unit = tremove(PP_Scanners, 1)
-    local name = UnitName(unit)
+    local name = PP_StripRealm(UnitName(unit))
+    local _, classToken = UnitClass(unit)
     local class = UnitClass(unit)
-    if name and class then
-      local cid = PallyPower_GetClassID(class)
-      if not rawget(PP_ScanInfo, cid) then 
-        rawset(PP_ScanInfo, cid, {}) 
+    if name and (class or classToken) then
+      local cid = PallyPower_GetClassID(class, classToken)
+      if not rawget(PP_ScanInfo, cid) then
+        rawset(PP_ScanInfo, cid, {})
       end
       local cinfo = rawget(PP_ScanInfo, cid)
       cinfo[unit] = {}
       cinfo[unit]["name"] = name
       cinfo[unit]["visible"] = UnitIsVisible(unit)
-      
+
       local j = 1
-      while UnitBuff(unit, j, true) do
-        local buffIcon = UnitBuff(unit, j, true)
+      while true do
+        local buffIcon = PP_GetUnitBuffIcon(unit, j)
+        if not buffIcon then break end
         local txtID = PallyPower_GetBuffTextureID(buffIcon)
-        if txtID > 5 then 
-          txtID = txtID - 6 
-        end        
-        rawset(cinfo[unit], txtID, true)
+        if txtID >= 0 then
+          if txtID > 5 then
+            txtID = txtID - 6
+          end
+          rawset(cinfo[unit], txtID, true)
+        end
         j = j + 1
       end
     end
@@ -791,13 +954,29 @@ function PallyPower_ScanRaid()
     PP_Debug("Scanning "..unit.." and "..tests.." remain")
     if tests <= 0 then return end
   end
+
   CurrentBuffs = PP_ScanInfo
   PP_ScanInfo = nil
   PP_NextScan = PP_PerUser.scanfreq
   PallyPower_ScanInventory()
 end
 
-function PallyPower_GetClassID(class)
+local ClassTokenMap = {
+  WARRIOR = 0,
+  ROGUE = 1,
+  PRIEST = 2,
+  DRUID = 3,
+  PALADIN = 4,
+  HUNTER = 5,
+  MAGE = 6,
+  WARLOCK = 7,
+  SHAMAN = 8,
+}
+
+function PallyPower_GetClassID(class, classToken)
+  if classToken and ClassTokenMap[classToken] then
+    return ClassTokenMap[classToken]
+  end
   for id, name in PallyPower_ClassID do
     if name == class then return id end
   end
@@ -805,6 +984,13 @@ function PallyPower_GetClassID(class)
 end
 
 function PallyPower_GetBuffTextureID(text)
+  if type(text) == "number" then
+    local fileMap = {
+      [135912] = 0, [135993] = 1, [135967] = 2, [135909] = 3, [135995] = 4, [135911] = 5,
+      [135968] = 6, [135906] = 7, [135969] = 8, [135943] = 9, [135994] = 10, [136051] = 11,
+    }
+    return fileMap[text] or -2
+  end
   for id, name in BuffIcon do
     if name == text then return id end
   end
@@ -812,15 +998,75 @@ function PallyPower_GetBuffTextureID(text)
 end
 
 function PallyPowerBuffButton_OnLoad(btn)
-  this:SetBackdropColor(0.0, 0.0, 0.0, 0.5)
+  PallyPower_ApplyBackdrop(this, 8, 8, 2)
+end
+
+local function PP_IsInMySubgroup(unit)
+  if PP_GetNumRaid() == 0 then return true end
+  local mySub = nil
+  local pname = UnitName("player")
+  for idx = 1, PP_GetNumRaid() do
+    local name, _, subgroup = GetRaidRosterInfo(idx)
+    if PP_StripRealm(name) == pname then
+      mySub = subgroup
+      break
+    end
+  end
+  if not mySub then return false end
+  local _, _, uIdx = string.find(unit, "^raid(%d+)$")
+  if uIdx then
+    local _, _, uSub = GetRaidRosterInfo(uIdx + 0)
+    return uSub == mySub
+  end
+  return false
+end
+
+local function PP_FindSpellSlotByName(targetName)
+  if not targetName then return nil end
+  local i = 1
+  local foundSlot = nil
+  while true do
+    local sName = PP_GetSpellName(i)
+    if not sName then break end
+    if sName == targetName then
+      foundSlot = i
+    end
+    i = i + 1
+  end
+  return foundSlot
 end
 
 function PallyPowerBuffButton_OnClick(btn, mousebtn)
+  local button = btn or this
+  local clickBtn = mousebtn or arg1
   local pname = UnitName("player")
-  local spellInfo = AllPallys[pname] and rawget(AllPallys[pname], btn.buffID)
+  local spellInfo = AllPallys[pname] and rawget(AllPallys[pname], button.buffID)
   if not spellInfo then return end
 
-  local start, duration = GetSpellCooldown(spellInfo["id"], BOOKTYPE_SPELL)
+  local useLesser = (clickBtn == "RightButton") or spellInfo["lesserOnly"] or (PP_Symbols <= 0)
+  local castSpellName = spellInfo["spellName"]
+  local castLabel = "Greater Blessing of "..PallyPower_BlessingID[button.buffID]
+  local castDur = 15 * 60
+
+  if useLesser then
+    if spellInfo["lesser"] then
+      castSpellName = spellInfo["lesser"]["spellName"]
+      castLabel = "Blessing of "..PallyPower_BlessingID[button.buffID]
+      castDur = 5 * 60
+    elseif not spellInfo["lesserOnly"] and PP_Symbols <= 0 then
+      PallyPower_ShowFeedback("No Symbol of Kings and no lesser blessing learned!", 1.0, 0.2, 0.2)
+      return
+    end
+  end
+
+  local castSpellID = PP_FindSpellSlotByName(castSpellName)
+  if not castSpellID then
+    PallyPower_ScanSpells()
+    castSpellID = PP_FindSpellSlotByName(castSpellName)
+  end
+  if not castSpellID then return end
+
+  local start, duration = GetSpellCooldown(castSpellID, BOOKTYPE_SPELL)
   if start > 0 and duration > 1.5 then
     return
   end
@@ -828,43 +1074,73 @@ function PallyPowerBuffButton_OnClick(btn, mousebtn)
     return
   end
 
-  local cdata = rawget(CurrentBuffs, btn.classID)
+  local cdata = rawget(CurrentBuffs, button.classID)
   if not cdata then return end
 
-  ClearTarget()
-  CastSpell(spellInfo["id"], BOOKTYPE_SPELL)
-
+  local targetUnit = nil
   for unit, stats in cdata do
-    if SpellCanTargetUnit(unit) and not UnitIsDeadOrGhost(unit) then
-      PP_PendingCast = {
-        buffID = btn.buffID,
-        classID = btn.classID,
-        unit = unit,
-        name = UnitName(unit)
-      }
-      SpellTargetUnit(unit)
-      TargetLastTarget()
-      return
+    if (not useLesser or PP_IsInMySubgroup(unit)) and not rawget(stats, button.buffID) and not UnitIsDeadOrGhost(unit) and UnitIsVisible(unit) and CheckInteractDistance(unit, 4) then
+      targetUnit = unit
+      break
     end
   end
 
-  SpellStopTargeting()
-  TargetLastTarget()
-  PallyPower_ShowFeedback(format(PallyPower_CouldntFind, PallyPower_BlessingID[btn.buffID], PallyPower_ClassID[btn.classID]), 0.0, 1.0, 0.0)
+  if not targetUnit then
+    for unit, stats in cdata do
+      if (not useLesser or PP_IsInMySubgroup(unit)) and not UnitIsDeadOrGhost(unit) and UnitIsVisible(unit) and CheckInteractDistance(unit, 4) then
+        targetUnit = unit
+        break
+      end
+    end
+  end
+
+  if not targetUnit then
+    PallyPower_ShowFeedback(format(PallyPower_CouldntFind, castLabel, PallyPower_ClassID[button.classID]), 0.0, 1.0, 0.0)
+    return
+  end
+
+  PP_PendingCast = {
+    buffID = button.buffID,
+    classID = button.classID,
+    unit = targetUnit,
+    name = PP_StripRealm(UnitName(targetUnit)),
+    spellLabel = castLabel,
+    duration = castDur
+  }
+
+  if IS_114 and CastSpellByName then
+    CastSpellByName(castSpellName, targetUnit)
+    return
+  end
+
+  local oldAutoSelfCast = GetCVar("autoSelfCast")
+  SetCVar("autoSelfCast", "0")
+  ClearTarget()
+  CastSpell(castSpellID, BOOKTYPE_SPELL)
+  if SpellCanTargetUnit(targetUnit) then
+    SpellTargetUnit(targetUnit)
+    TargetLastTarget()
+  else
+    SpellStopTargeting()
+    TargetLastTarget()
+    PP_PendingCast = nil
+    PallyPower_ShowFeedback(format(PallyPower_CouldntFind, castLabel, PallyPower_ClassID[button.classID]), 0.0, 1.0, 0.0)
+  end
+  SetCVar("autoSelfCast", oldAutoSelfCast)
 end
 
 function PallyPowerBuffButton_OnEnter(btn)
-   GameTooltip:SetOwner(this, "ANCHOR_TOPLEFT")
-   GameTooltip:SetText(PallyPower_ClassID[btn.classID]..PallyPower_BuffFrameText..PallyPower_BlessingID[btn.buffID], 1, 1, 1)
-   GameTooltip:AddLine(PallyPower_Have..table.concat(btn.have, ", "), 0.5, 1, 0.5)
-   GameTooltip:AddLine(PallyPower_Need..table.concat(btn.need, ", "), 1, 0.5, 0.5)
-   GameTooltip:AddLine(PallyPower_NotHere..table.concat(btn.range, ", "), 0.5, 0.5, 1)
-   GameTooltip:AddLine(PallyPower_Dead..table.concat(btn.dead, ", "), 1, 0, 0)
-   GameTooltip:Show()
+  GameTooltip:SetOwner(this, "ANCHOR_TOPLEFT")
+  GameTooltip:SetText(PallyPower_ClassID[btn.classID]..PallyPower_BuffFrameText..PallyPower_BlessingID[btn.buffID], 1, 1, 1)
+  GameTooltip:AddLine(PallyPower_Have..table.concat(btn.have, ", "), 0.5, 1, 0.5)
+  GameTooltip:AddLine(PallyPower_Need..table.concat(btn.need, ", "), 1, 0.5, 0.5)
+  GameTooltip:AddLine(PallyPower_NotHere..table.concat(btn.range, ", "), 0.5, 0.5, 1)
+  GameTooltip:AddLine(PallyPower_Dead..table.concat(btn.dead, ", "), 1, 0, 0)
+  GameTooltip:Show()
 end
 
 function PallyPowerBuffButton_OnLeave(btn)
-   GameTooltip:Hide()
+  GameTooltip:Hide()
 end
 
 function PallyPower_StartScaling(mBtn)
@@ -892,8 +1168,8 @@ end
 function PallyPower_ScaleFrame(scale)
   local frame = PallyPower.FrameToScale
   local oldscale = frame:GetScale() or 1
-  local framex = (frame:GetLeft() or PallyPowerPerOptions.XPos) * oldscale
-  local framey = (frame:GetTop() or PallyPowerPerOptions.YPos) * oldscale
+  local framex = (frame:GetLeft() or 400) * oldscale
+  local framey = (frame:GetTop() or 400) * oldscale
 
   frame:SetScale(scale)
   if frame:GetName() == "PallyPowerFrame" then
@@ -907,6 +1183,7 @@ function PallyPower_ScaleFrame(scale)
 end
 
 function PallyPower_ScalingFrame_OnUpdate(elapsed)
+  if not elapsed then elapsed = arg1 or 0 end
   if not PallyPower.ScalingTime then PallyPower.ScalingTime = 0 end
   PallyPower.ScalingTime = PallyPower.ScalingTime + elapsed
   if PallyPower.ScalingTime > 0.25 then
@@ -946,13 +1223,14 @@ function PallyPower_ShowFeedback(msg, r, g, b, a)
 end
 
 function PallyPowerGridButton_OnMouseWheel(btn, delta)
+  if not delta then delta = arg1 or 0 end
   local _, _, pnum, cls = string.find(btn:GetName(), "PallyPowerFramePlayer(.+)Class(.+)")
   pnum = pnum + 0
   cls = cls + 0
   local pname = getglobal("PallyPowerFramePlayer"..pnum.."Name"):GetText()
   if not PallyPower_CanControl(pname) then return false end
 
-  if delta == -1 then
+  if delta < 0 then
     PallyPower_PerformCycle(pname, cls)
   else
     PallyPower_PerformCycleBackwards(pname, cls)
@@ -960,7 +1238,7 @@ function PallyPowerGridButton_OnMouseWheel(btn, delta)
 end
 
 function PallyPower_BarToggle()
-  if (GetNumRaidMembers() == 0 and GetNumPartyMembers() == 0) or (not PP_IsPally) then
+  if (PP_GetNumRaid() == 0 and PP_GetNumParty() == 0) or (not PP_IsPally) then
     PallyPower_ShowFeedback(" Not in raid or not a paladin", 0.5, 1, 1, 1)
   else
     if PallyPowerBuffBar:IsVisible() then

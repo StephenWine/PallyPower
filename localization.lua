@@ -1,4 +1,4 @@
-PallyPower_Version = "1.066"
+PallyPower_Version = "1.13"
 SLASH_PALLYPOWER1 = "/pp"
 SLASH_PALLYPOWER2 = "/pallypower"
 
@@ -12,6 +12,7 @@ rawset(PallyPower_BlessingID, 5, "Sanctuary")
 
 PallyPower_BlessingTalentSearch = "Improved Blessing of (.*)"
 PallyPower_BlessingSpellSearch = "Greater Blessing of (.*)"
+PallyPower_LesserBlessingSpellSearch = "Blessing of (.*)"
 PallyPower_Rank1 = "Rank 1"
 PallyPower_RankSearch = "Rank (.*)"
 PallyPower_Symbol = "Symbol of Kings"
@@ -26,11 +27,11 @@ PallyPower_Dead = "Dead: "
 
 PallyPower_BuffBarTitle = "Pally Buffs (%d)"
 
-PallyPower_Credits1 = "Pally Power - by Aznamir"
+PallyPower_Credits1 = "Pally Power - 1.12 & 1.14 Cross-Faction"
 PallyPower_Credits2 = "Version "..PallyPower_Version
 PallyPower_Credits3 = ""
-PallyPower_Credits4 = "Originaly by Sneakyfoot of Resurrection of Nathrezim"
-PallyPower_Credits5 = "Special Thanks: Gnarf, Blackoz"
+PallyPower_Credits4 = "Originally by Sneakyfoot & Aznamir"
+PallyPower_Credits5 = "Updated by StephenWine"
 
 PallyPower_CouldntFind = "Couldn't find a target for %s on %s!"
 PallyPower_Casting = "Casting %s on %s (%s)"
@@ -66,12 +67,11 @@ if (GetLocale() == "deDE") then
 
     PallyPower_BlessingTalentSearch = "Verbesserter Segen de[rs] (.*)"
     PallyPower_BlessingSpellSearch = "Gro\195\159er Segen de[rs] (.*)"
+    PallyPower_LesserBlessingSpellSearch = "Segen de[rs] (.*)"
 
     PallyPower_Rank1 = "Rang 1"
     PallyPower_RankSearch = "Rang (.*)"
     PallyPower_Symbol = "Symbol der K\195\182nige"
-
-    PallyPower_Paladin = "PALADIN"
 
     PallyPower_BuffFrameText = ": Segen der "
     PallyPower_BuffFrameText_Alt = ": Segen des "
@@ -79,14 +79,6 @@ if (GetLocale() == "deDE") then
     PallyPower_Need = "Braucht: "
     PallyPower_NotHere = "Nicht hier: "
     PallyPower_Dead = "Tot: "
-
-    PallyPower_BuffBarTitle = "Pally Buffs (%d)"
-
-    PallyPower_Credits1 = "Pally Power - von Gnarf aka Sneakyfoot"
-    PallyPower_Credits2 = "Version "..PallyPower_Version
-    PallyPower_Credits3 = "Deutsche Lokalisierung von Nextorus"
-    PallyPower_Credits4 = "Erstellt f\195\188r Resurrection auf Nathrezim"
-    PallyPower_Credits5 = "Vielen Dank an: Falline, Indada, Pinch, Tir, Ossijeanne"
 
     PallyPower_CouldntFind = "Konnte kein Ziel finden f\195\188r %s auf %s!"
     PallyPower_Casting = "Spreche %s auf %s (%s)"
@@ -115,25 +107,16 @@ elseif (GetLocale() == "frFR") then
     
     PallyPower_BlessingTalentSearch = "B\195\169n\195\169diction (.*) am\195\169lior\195\169e"
     PallyPower_BlessingSpellSearch = "B\195\169n\195\169diction (.*) sup\195\169rieure"
+    PallyPower_LesserBlessingSpellSearch = "B\195\169n\195\169diction (.*)"
     PallyPower_Rank1 = "Rang 1"
     PallyPower_RankSearch = "Rang (.*)"
     PallyPower_Symbol = "Symbole des rois"
-    
-    PallyPower_Paladin = "PALADIN"
     
     PallyPower_BuffFrameText = ": B\195\169n\195\169diction de "
     PallyPower_Have = "A : "
     PallyPower_Need = "Besoin : "
     PallyPower_NotHere = "Pas ici : "
     PallyPower_Dead = "Mort : "
-    
-    PallyPower_BuffBarTitle = "Pally Buffs (%d)"
-    
-    PallyPower_Credits1 = "Pally Power - by Gnarf aka Sneakyfoot"
-    PallyPower_Credits2 = "Version "..PallyPower_Version
-    PallyPower_Credits3 = "Localisation Francaise par Gagou"
-    PallyPower_Credits4 = "Made for Resurrection of Nathrezim"
-    PallyPower_Credits5 = "Special Thanks: Falline, Indada, Pinch, Tir"
     
     PallyPower_CouldntFind = "Ne peut trouver une cible pour b\195\169n\195\169diction %s sur %s!"
     PallyPower_Casting = "Lance b\195\169n\195\169diction %s sur %s (%s)"
