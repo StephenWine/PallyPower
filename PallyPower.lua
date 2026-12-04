@@ -168,6 +168,7 @@ function PallyPower_OnLoad(frame)
 
   selfFrame:RegisterEvent("SPELLS_CHANGED");
   selfFrame:RegisterEvent("PLAYER_ENTERING_WORLD");
+  selfFrame:RegisterEvent("VARIABLES_LOADED");
   selfFrame:RegisterEvent("CHAT_MSG_ADDON");
   selfFrame:RegisterEvent("PLAYER_LOGIN");
   selfFrame:RegisterEvent("SPELLCAST_STOP");
@@ -223,8 +224,10 @@ end
 
 function PallyPower_OnEvent(event, a1, a2, a3, a4)
   local pname = UnitName("player")
-  if (event == "SPELLS_CHANGED" or event == "PLAYER_ENTERING_WORLD") then
+  if (event == "SPELLS_CHANGED" or event == "PLAYER_ENTERING_WORLD" or event == "VARIABLES_LOADED") then
     PallyPower_ScanSpells()
+    PallyPower_ScanRaid()
+    PallyPower_UpdateUI()
   end
   
   if (event == "PLAYER_ENTERING_WORLD" and (not PallyPower_Assignments[pname])) then
@@ -237,6 +240,7 @@ function PallyPower_OnEvent(event, a1, a2, a3, a4)
       PallyPower_SendSelf();
       PallyPower_RequestSend();
     end
+    PallyPower_ScanRaid();
     PP_NextScan = 0.2;
     PallyPower_UpdateUI();
   end
@@ -249,7 +253,8 @@ function PallyPower_OnEvent(event, a1, a2, a3, a4)
     PP_NextScan = 1
   end
   
-  if event == "PLAYER_LOGIN" then
+   if event == "PLAYER_LOGIN" then
+    PallyPower_ScanSpells();
     if PP_SavedTimers then
       local now = GetTime();
       for key, expTime in PP_SavedTimers do
@@ -408,7 +413,7 @@ end
 function PallyPower_UpdateUI()
   if not initalized then PallyPower_ScanSpells() end
   PallyPowerBuffBar:SetScale(PP_PerUser.scalebar);
-  if ((PP_GetNumRaid() == 0 and PP_GetNumParty() == 0) or (not PP_IsPally)) then
+  if (not PP_IsPally) then
     PallyPowerBuffBar:Hide()
   else
     PallyPowerBuffBar:Show()
@@ -1044,14 +1049,15 @@ function PallyPowerBuffButton_OnClick(btn, mousebtn)
   if not spellInfo then return end
 
   local useLesser = (clickBtn == "RightButton") or spellInfo["lesserOnly"] or (PP_Symbols <= 0)
+  local bName = PallyPower_BlessingID[button.buffID] or spellInfo["name"] or "Unknown"
   local castSpellName = spellInfo["spellName"]
-  local castLabel = "Greater Blessing of "..PallyPower_BlessingID[button.buffID]
+  local castLabel = "Greater Blessing of "..bName
   local castDur = 15 * 60
 
-  if useLesser then
+   if useLesser then
     if spellInfo["lesser"] then
       castSpellName = spellInfo["lesser"]["spellName"]
-      castLabel = "Blessing of "..PallyPower_BlessingID[button.buffID]
+      castLabel = "Blessing of "..bName
       castDur = 5 * 60
     elseif not spellInfo["lesserOnly"] and PP_Symbols <= 0 then
       PallyPower_ShowFeedback("No Symbol of Kings and no lesser blessing learned!", 1.0, 0.2, 0.2)
@@ -1130,12 +1136,14 @@ function PallyPowerBuffButton_OnClick(btn, mousebtn)
 end
 
 function PallyPowerBuffButton_OnEnter(btn)
-  GameTooltip:SetOwner(this, "ANCHOR_TOPLEFT")
-  GameTooltip:SetText(PallyPower_ClassID[btn.classID]..PallyPower_BuffFrameText..PallyPower_BlessingID[btn.buffID], 1, 1, 1)
-  GameTooltip:AddLine(PallyPower_Have..table.concat(btn.have, ", "), 0.5, 1, 0.5)
-  GameTooltip:AddLine(PallyPower_Need..table.concat(btn.need, ", "), 1, 0.5, 0.5)
-  GameTooltip:AddLine(PallyPower_NotHere..table.concat(btn.range, ", "), 0.5, 0.5, 1)
-  GameTooltip:AddLine(PallyPower_Dead..table.concat(btn.dead, ", "), 1, 0, 0)
+  local button = btn or this
+  if not button or not button.classID or not button.buffID then return end
+  GameTooltip:SetOwner(button, "ANCHOR_TOPLEFT")
+  GameTooltip:SetText((PallyPower_ClassID[button.classID] or "")..PallyPower_BuffFrameText..(PallyPower_BlessingID[button.buffID] or ""), 1, 1, 1)
+  if button.have then GameTooltip:AddLine(PallyPower_Have..table.concat(button.have, ", "), 0.5, 1, 0.5) end
+  if button.need then GameTooltip:AddLine(PallyPower_Need..table.concat(button.need, ", "), 1, 0.5, 0.5) end
+  if button.range then GameTooltip:AddLine(PallyPower_NotHere..table.concat(button.range, ", "), 0.5, 0.5, 1) end
+  if button.dead then GameTooltip:AddLine(PallyPower_Dead..table.concat(button.dead, ", "), 1, 0, 0) end
   GameTooltip:Show()
 end
 
@@ -1238,8 +1246,8 @@ function PallyPowerGridButton_OnMouseWheel(btn, delta)
 end
 
 function PallyPower_BarToggle()
-  if (PP_GetNumRaid() == 0 and PP_GetNumParty() == 0) or (not PP_IsPally) then
-    PallyPower_ShowFeedback(" Not in raid or not a paladin", 0.5, 1, 1, 1)
+  if (not PP_IsPally) then
+    PallyPower_ShowFeedback(" Not a paladin", 0.5, 1, 1, 1)
   else
     if PallyPowerBuffBar:IsVisible() then
       PallyPowerBuffBar:Hide()

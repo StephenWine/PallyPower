@@ -209,7 +209,7 @@
 		  </Button>
 		</Frames>
 	</Frame>
-	<Frame name="PallyPowerBuffBar" hidden="false" toplevel="true" frameStrata="LOW" enableMouse="true" movable="true" parent="UIParent">
+	<Frame name="PallyPowerBuffBar" hidden="true" toplevel="true" frameStrata="LOW" enableMouse="true" movable="true" parent="UIParent">
 	   <Size><AbsDimension x="110" y="336"/></Size>
 	   <Anchors><Anchor point="LEFT"/></Anchors>
 		<Frames>
@@ -263,6 +263,8 @@
 			</Button>
     </Frames>
 	<Scripts>
+		<OnLoad>this:RegisterEvent("PLAYER_ENTERING_WORLD"); this:RegisterEvent("VARIABLES_LOADED");</OnLoad>
+		<OnEvent>PallyPower_ScanSpells(); PallyPower_ScanRaid(); PallyPower_UpdateUI();</OnEvent>
 		<OnUpdate>PallyPower_OnUpdate(arg1);</OnUpdate>
 	</Scripts>
 	</Frame>
