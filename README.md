@@ -1,6 +1,6 @@
 # PallyPower
 
-Made for WoW version 1.12 servers with cross-faction enabled.
+Made for WoW version 1.12 and 1.14 servers with cross-faction enabled.
 
 **Main assignment UI frame:**
 
@@ -32,3 +32,4 @@ Made for WoW version 1.12 servers with cross-faction enabled.
 - **Blessing spam on GCD:** Fixed an issue where players out of range were incorrectly marked as buffed, preventing them from receiving the blessing again through the addon. You can now correctly rebuff players who missed the initial cast.
 - **Talent display:** Improved talent formatting for better clarity, displayed as Blessing (+Talent) (e.g. Blessing icon (+5)).
 - **Battleground & Raid support:** Instant roster scanning when entering battlegrounds or raids, ensuring the buff bar appears immediately without scan delays.
+- **Party & reagent-free buffing:** Automatically falls back to 5-minute single-target blessings when out of Symbol of Kings (or before learning Greater Blessings), and allows right-clicking any buff button to cast lesser blessings on your own party/subgroup.
