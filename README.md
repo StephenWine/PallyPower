@@ -24,6 +24,7 @@ Designed for WoW 1.12 and 1.14 servers with cross-faction support enabled.
 | `/pp` or `/pallypower` | Toggle the main assignment UI frame |
 | `/pp report` | Print current blessing/aura assignments to raid or party chat |
 | `/pp debug` | Toggle debug mode (prints diagnostic info to chat) |
+| `/pp ver` | Version check |
 
 ## Features
 
