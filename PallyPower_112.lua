@@ -1,5 +1,8 @@
+if C_ChatInfo ~= nil or C_Container ~= nil or (_VERSION == "Lua 5.1") then
+  return
+end
 local initalized = false
-local IS_114 = (type(select) == "function")
+local IS_114 = false
 
 BINDING_HEADER_PALLYPOWER_HEADER = "Pally Power";
 BINDING_NAME_TOGGLE = "Toggle Buff Bar";
@@ -142,8 +145,30 @@ end
 function PallyPower_ApplyBackdrop(frame, edgeSize, tileSize, inset)
   local target = frame or this
   if not target then return end
-  if IS_114 and Mixin and BackdropTemplateMixin and not target.SetBackdrop then
-    Mixin(target, BackdropTemplateMixin)
+  if IS_114 then
+    if not target.ppBgFrame then
+      local bgFrame = CreateFrame("Frame", nil, target, BackdropTemplateMixin and "BackdropTemplate" or nil)
+      bgFrame:SetAllPoints(target)
+      bgFrame:SetFrameLevel(math.max(0, target:GetFrameLevel() - 1))
+      if bgFrame.SetBackdrop then
+        bgFrame:SetBackdrop({
+          bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+          edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+          tile = true,
+          tileSize = tileSize or 16,
+          edgeSize = edgeSize or 16,
+          insets = { left = inset or 4, right = inset or 4, top = inset or 4, bottom = inset or 4 }
+        })
+        bgFrame:SetBackdropColor(0.0, 0.0, 0.0, 0.85)
+        bgFrame:SetBackdropBorderColor(0.8, 0.8, 0.8, 1.0)
+      else
+        local bg = bgFrame:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(bgFrame)
+        bg:SetColorTexture(0.05, 0.05, 0.05, 0.85)
+      end
+      target.ppBgFrame = bgFrame
+    end
+    return
   end
   if target.SetBackdrop then
     target:SetBackdrop({
@@ -158,8 +183,34 @@ function PallyPower_ApplyBackdrop(frame, edgeSize, tileSize, inset)
   end
 end
 
+local function PP_FixGridLines()
+  if not IS_114 then return end
+  for l = 2, 10 do
+    local line = getglobal("PallyPowerFrameLine"..l)
+    if line then
+      line:SetTexture("Interface\\Buttons\\WHITE8X8")
+      line:SetVertexColor(0.5, 0.5, 0.5, 0.6)
+    end
+  end
+  for p = 1, 12 do
+    local topLine = getglobal("PallyPowerFramePlayer"..p.."Line")
+    if topLine then
+      topLine:SetTexture("Interface\\Buttons\\WHITE8X8")
+      topLine:SetVertexColor(0.5, 0.5, 0.5, 0.6)
+    end
+    for l = 2, 10 do
+      local pLine = getglobal("PallyPowerFramePlayer"..p.."Line"..l)
+      if pLine then
+        pLine:SetTexture("Interface\\Buttons\\WHITE8X8")
+        pLine:SetVertexColor(0.5, 0.5, 0.5, 0.6)
+      end
+    end
+  end
+end
+
 function PallyPower_OnLoad(frame)
-  local selfFrame = frame or this
+  local selfFrame = frame or this or PallyPowerFrame
+  if not selfFrame then return end
   if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
     C_ChatInfo.RegisterAddonMessagePrefix(PP_PREFIX)
   elseif RegisterAddonMessagePrefix then
@@ -192,8 +243,10 @@ function PallyPower_OnLoad(frame)
   selfFrame:SetScript("OnEvent", function(a1, a2, a3, a4, a5, a6)
     if type(a1) == "table" then
       PallyPower_OnEvent(a2, a3, a4, a5, a6)
-    else
+    elseif a1 ~= nil then
       PallyPower_OnEvent(a1, a2, a3, a4, a5)
+    else
+      PallyPower_OnEvent(event, arg1, arg2, arg3, arg4)
     end
   end)
 
@@ -219,7 +272,7 @@ function PallyPower_OnUpdate(tdiff)
     PallyPower_ScanRaid()
     PallyPower_UpdateUI()
   end
-  for i, k in LastCast do LastCast[i] = k - elapsed end
+  for i, k in pairs(LastCast) do LastCast[i] = k - elapsed end
 end
 
 function PallyPower_OnEvent(event, a1, a2, a3, a4)
@@ -245,7 +298,7 @@ function PallyPower_OnEvent(event, a1, a2, a3, a4)
     PallyPower_UpdateUI();
   end
 
-  if event == "CHAT_MSG_ADDON" and a1 == PP_PREFIX and (a3 == "PARTY" or a3 == "RAID") then
+  if event == "CHAT_MSG_ADDON" and a1 == PP_PREFIX and (a3 == "PARTY" or a3 == "RAID" or a3 == "BATTLEGROUND" or a3 == "INSTANCE_CHAT") then
     PallyPower_ParseMessage(PP_StripRealm(a4), a2)
   end
 
@@ -253,11 +306,11 @@ function PallyPower_OnEvent(event, a1, a2, a3, a4)
     PP_NextScan = 1
   end
   
-   if event == "PLAYER_LOGIN" then
+  if event == "PLAYER_LOGIN" then
     PallyPower_ScanSpells();
     if PP_SavedTimers then
       local now = GetTime();
-      for key, expTime in PP_SavedTimers do
+      for key, expTime in pairs(PP_SavedTimers) do
         local rem = expTime - now;
         if rem > 0 then
           LastCast[key] = rem;
@@ -317,7 +370,7 @@ function PallyPower_Report()
     end
     PP_Debug(chType);
     SendChatMessage(PallyPower_Assignments1, chType)
-    for name in AllPallys do
+    for name in pairs(AllPallys) do
       local blessings
       local list = {}
       for j = 0, 5 do rawset(list, j, 0) end
@@ -362,7 +415,7 @@ function PallyPowerGrid_Update()
   local numPallys = 0
   if PallyPowerFrame:IsVisible() then
     PallyPowerFrame:SetScale(PP_PerUser.scalemain);
-    for name, skills in AllPallys do
+    for name, skills in pairs(AllPallys) do
       getglobal("PallyPowerFramePlayer"..i.."Name"):SetText(name)
       getglobal("PallyPowerFramePlayer"..i.."Symbols"):SetText(skills["symbols"] or "")
       getglobal("PallyPowerFramePlayer"..i.."Symbols"):SetTextColor(1,1,0.5)
@@ -399,7 +452,7 @@ function PallyPowerGrid_Update()
       i = i + 1
       numPallys = numPallys + 1
     end
-    PallyPowerFrame:SetHeight(14 + 24 + 56 + (numPallys*70) + 22 )
+    PallyPowerFrame:SetHeight(14 + 24 + 56 + (numPallys*80) + 22 )
     for idx = 1, 12 do
        if idx <= numPallys then
          getglobal("PallyPowerFramePlayer"..idx):Show()
@@ -444,7 +497,7 @@ function PallyPower_UpdateUI()
           local nhave = 0;
           local ndead = 0;
           if CurrentBuffs[class] then
-            for member, stats in CurrentBuffs[class] do
+            for member, stats in pairs(CurrentBuffs[class]) do
               if stats["visible"] then
                 if not rawget(stats, bid) then 
                   if UnitIsDeadOrGhost(member) then
@@ -473,12 +526,15 @@ function PallyPower_UpdateUI()
           if not (nneed > 0 or nhave > 0) then
           else
             BuffNum = BuffNum + 1
-            if (nhave == 0) then
-              btn:SetBackdropColor(1.0, 0.0, 0.0, 0.5);
-            elseif (nneed > 0) then 
-              btn:SetBackdropColor(1.0, 1.0, 0.5, 0.5);
-            else
-              btn:SetBackdropColor(0.0, 0.0, 0.0, 0.5);
+            local bgTarget = (IS_114 and btn.ppBgFrame) or btn
+            if bgTarget and bgTarget.SetBackdropColor then
+              if (nhave == 0) then
+                bgTarget:SetBackdropColor(1.0, 0.0, 0.0, 0.65);
+              elseif (nneed > 0) then 
+                bgTarget:SetBackdropColor(1.0, 1.0, 0.5, 0.65);
+              else
+                bgTarget:SetBackdropColor(0.0, 0.0, 0.0, 0.65);
+              end
             end
             btn:Show();
           end
@@ -509,7 +565,7 @@ function PallyPower_ScanSpells()
 
        local _, _, gBless = string.find(spellName, PallyPower_BlessingSpellSearch) 
        if gBless then
-          for id, name in PallyPower_BlessingID do
+          for id, name in pairs(PallyPower_BlessingID) do
             if name == gBless then
               local rinfo = rawget(RankInfo, id)
               if (not rinfo) or rankNum > ((rinfo["rank"] + 0) or 0) then
@@ -526,7 +582,7 @@ function PallyPower_ScanSpells()
        else
           local _, _, lBless = string.find(spellName, PallyPower_LesserBlessingSpellSearch)
           if lBless then
-            for id, name in PallyPower_BlessingID do
+            for id, name in pairs(PallyPower_BlessingID) do
               if name == lBless then
                 local linfo = rawget(LesserInfo, id)
                 if (not linfo) or rankNum > ((linfo["rank"] + 0) or 0) then
@@ -544,7 +600,7 @@ function PallyPower_ScanSpells()
        i = i + 1
     end
 
-    for id, lentry in LesserInfo do
+    for id, lentry in pairs(LesserInfo) do
       if not rawget(RankInfo, id) then
         local entry = {};
         entry["rank"] = "0";
@@ -568,7 +624,7 @@ function PallyPower_ScanSpells()
             local _, _, bless = string.find(nameTalent, PallyPower_BlessingTalentSearch) 
             if bless then
               initalized = true;
-              for id, name in PallyPower_BlessingID do
+              for id, name in pairs(PallyPower_BlessingID) do
                 if name == bless then
                   local rinfo = rawget(RankInfo, id)
                   if (rinfo) then
@@ -595,19 +651,53 @@ function PallyPower_ScanSpells()
         end
         PallyPower_ScanInventory()
     end
-    function PallyPower_Refresh()
+    local function PP_GetCommChannel()
+  if IsInInstance then
+    local inInstance, instanceType = IsInInstance()
+    if inInstance and (instanceType == "pvp" or instanceType == "arena") then
+      if IS_114 and IsInGroup and LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then
+        return "INSTANCE_CHAT"
+      end
+      return "BATTLEGROUND"
+    end
+  end
+  if IS_114 and IsInGroup and LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then
+    return "INSTANCE_CHAT"
+  end
+  if PP_GetNumRaid() > 0 then
+    return "RAID"
+  elseif PP_GetNumParty() > 0 then
+    return "PARTY"
+  end
+  return nil
+end
+
+function PallyPower_Refresh()
+  local pname = UnitName("player")
   AllPallys = {}
   PallyPower_ScanSpells()
   PallyPower_SendSelf()
   PallyPower_RequestSend()
+  if PallyPower_CanControl(pname) then
+    for targetPally, classes in pairs(PallyPower_Assignments) do
+      if classes then
+        for cls = 0, 8 do
+          local bid = rawget(classes, cls)
+          if bid ~= nil then
+            PallyPower_SendMessage("ASSIGN " .. targetPally .. " " .. cls .. " " .. bid)
+          end
+        end
+      end
+    end
+  end
   PallyPower_UpdateUI()
 end
 
 function PallyPower_Clear(fromupdate, who)
   if not who then who = UnitName("player") end
-  for name, skills in PallyPower_Assignments do
+  for name, skills in pairs(PallyPower_Assignments) do
     if (PallyPower_CheckRaidLeader(who) or name == who) then
-      for class, id in PallyPower_Assignments[name] do
+      for class, id in pairs(PallyPower_Assignments[name]) do
         rawset(PallyPower_Assignments[name], class, -1)
       end
     end
@@ -624,6 +714,7 @@ function PallyPower_SendSelf()
   if not initalized then PallyPower_ScanSpells() end
   local pname = UnitName("player")
   if not AllPallys[pname] then return end
+  PallyPower_ScanInventory()
   local msg = "SELF "
   local RankInfo = AllPallys[pname]
   for id = 0, 5 do
@@ -646,84 +737,105 @@ function PallyPower_SendSelf()
     end
   end
   PallyPower_SendMessage(msg)
-  PallyPower_SendMessage("SYMCOUNT "..PP_Symbols);
+  PallyPower_SendMessage("SYMCOUNT "..(PP_Symbols or 0));
 end
 
 function PallyPower_SendMessage(msg)
-  if PP_GetNumRaid() == 0 then
-    if PP_GetNumParty() > 0 then
-      SendAddonMessage(PP_PREFIX, msg, "PARTY");
+  local ch = PP_GetCommChannel()
+  if ch then
+    if C_ChatInfo and C_ChatInfo.SendAddonMessage then
+      C_ChatInfo.SendAddonMessage(PP_PREFIX, msg, ch)
+    elseif SendAddonMessage then
+      SendAddonMessage(PP_PREFIX, msg, ch)
     end
-  else
-    SendAddonMessage(PP_PREFIX, msg, "RAID");
   end
 end
 
 function PallyPower_ParseMessage(sender, msg)
-    if sender and not (sender == UnitName("player")) then
-      if msg == "REQ" then
-        PallyPower_SendSelf()
+  sender = PP_StripRealm(sender)
+  local pname = UnitName("player")
+  if sender and not (sender == pname) then
+    if msg == "REQ" then
+      PallyPower_SendSelf()
+      if PallyPower_CanControl(pname) and PallyPower_Assignments[sender] then
+        for cls = 0, 8 do
+          local bid = rawget(PallyPower_Assignments[sender], cls)
+          if bid ~= nil then
+            PallyPower_SendMessage("ASSIGN " .. sender .. " " .. cls .. " " .. bid)
+          end
+        end
       end
-      if string.find(msg, "^SELF") then
+    end
+    if string.find(msg, "^SELF") then
+      local oldSymbols = AllPallys[sender] and AllPallys[sender]["symbols"]
+      if not PallyPower_Assignments[sender] then
         PallyPower_Assignments[sender] = {}
+      end
+      AllPallys[sender] = {}
+      if oldSymbols then
+        AllPallys[sender]["symbols"] = oldSymbols
+      end
+      local _, _, numbers, assign = string.find(msg, "SELF ([0-9n]*)@?([0-9n]*)")
+      if numbers then
+        for id = 0, 5 do
+          local rank = string.sub(numbers, id*2 + 1, id*2 + 1)
+          local talent = string.sub(numbers, id*2 + 2, id * 2 + 2)
+          if not (rank == "n" or rank == "") then
+            local entry = {}
+            entry["rank"] = rank
+            entry["talent"] = talent
+            rawset(AllPallys[sender], id, entry)
+          end
+        end
+      end
+      if assign and assign ~= "" then 
+        for id = 0, 8 do
+          local tmp = string.sub(assign, id+1, id+1)
+          if (tmp == "n" or tmp == "") then tmp = -1 else tmp = tmp + 0 end
+          if rawget(PallyPower_Assignments[sender], id) == nil or not PallyPower_CanControl(pname) then
+            rawset(PallyPower_Assignments[sender], id, tmp)
+          end
+        end
+      end
+      PallyPower_UpdateUI()
+    end
+    if string.find(msg, "^ASSIGN") then
+      local _, _, name, class, skill = string.find(msg, "^ASSIGN ([^ ]+) ([^ ]+) ([^ ]+)") 
+      name = PP_StripRealm(name)
+      if (not(name == sender)) and (not PallyPower_CheckRaidLeader(sender)) then return false end
+      if (not PallyPower_Assignments[name]) then PallyPower_Assignments[name] = {} end
+      rawset(PallyPower_Assignments[name], class + 0, skill + 0);
+      PallyPower_UpdateUI()
+    end
+    if string.find(msg, "^MASSIGN") then
+      local _, _, name, skill = string.find(msg, "^MASSIGN ([^ ]+) ([^ ]+)") 
+      name = PP_StripRealm(name)
+      if (not(name == sender)) and (not PallyPower_CheckRaidLeader(sender)) then return false end
+      if (not PallyPower_Assignments[name]) then PallyPower_Assignments[name] = {} end
+      skill = skill + 0
+      for class = 0, 8 do
+        rawset(PallyPower_Assignments[name], class, skill);
+      end
+      PallyPower_UpdateUI()
+    end
+    if string.find(msg, "^SYMCOUNT ([0-9]*)") then
+      local _, _, count = string.find(msg, "^SYMCOUNT ([0-9]*)")
+      if not AllPallys[sender] then
         AllPallys[sender] = {}
-        local _, _, numbers, assign = string.find(msg, "SELF ([0-9n]*)@?([0-9n]*)")
-        if numbers then
-          for id = 0, 5 do
-            local rank = string.sub(numbers, id*2 + 1, id*2 + 1)
-            local talent = string.sub(numbers, id*2 + 2, id * 2 + 2)
-            if not (rank == "n" or rank == "") then
-              local entry = {}
-              entry["rank"] = rank
-              entry["talent"] = talent
-              rawset(AllPallys[sender], id, entry)
-            end
-          end
-        end
-        if assign then 
-          for id = 0, 8 do
-            local tmp = string.sub(assign, id+1, id+1)
-            if (tmp == "n" or tmp == "") then tmp = -1 end
-            rawset(PallyPower_Assignments[sender], id, tmp + 0)
-          end
-        end
-        PallyPower_UpdateUI()
+        PallyPower_SendMessage("REQ");
       end
-      if string.find(msg, "^ASSIGN") then
-         local _, _, name, class, skill = string.find(msg, "^ASSIGN (.*) (.*) (.*)") 
-         name = PP_StripRealm(name)
-         if (not(name == sender)) and (not PallyPower_CheckRaidLeader(sender)) then return false end
-         if (not PallyPower_Assignments[name]) then PallyPower_Assignments[name] = {} end
-         rawset(PallyPower_Assignments[name], class + 0, skill + 0);
-         PallyPower_UpdateUI()
-      end
-      if string.find(msg, "^MASSIGN") then
-         local _, _, name, skill = string.find(msg, "^MASSIGN (.*) (.*)") 
-         name = PP_StripRealm(name)
-         if (not(name == sender)) and (not PallyPower_CheckRaidLeader(sender)) then return false end
-         if (not PallyPower_Assignments[name]) then PallyPower_Assignments[name] = {} end
-         skill = skill + 0
-         for class = 0, 8 do
-           rawset(PallyPower_Assignments[name], class, skill);
-         end
-         PallyPower_UpdateUI()
-      end
-      if string.find(msg, "^SYMCOUNT ([0-9]*)") then
-         local _, _, count = string.find(msg, "^SYMCOUNT ([0-9]*)")
-         if AllPallys[sender] then
-           AllPallys[sender]["symbols"] = count;
-         else
-           PallyPower_SendMessage("REQ");
-         end
-      end
-      if string.find(msg, "^CLEAR") then
-         PallyPower_Clear(true, sender)
-      end
-   end
+      AllPallys[sender]["symbols"] = count;
+      PallyPower_UpdateUI()
+    end
+    if string.find(msg, "^CLEAR") then
+      PallyPower_Clear(true, sender)
+    end
+  end
 end
 
-function PallyPower_ShowCredits()
-   GameTooltip:SetOwner(this, "ANCHOR_TOPLEFT")
+function PallyPower_ShowCredits(btnFrame)
+   local owner = btnFrame or this or UIParent
+   GameTooltip:SetOwner(owner, "ANCHOR_TOPLEFT")
    GameTooltip:SetText(PallyPower_Credits1, 1, 1, 1)
    GameTooltip:AddLine(PallyPower_Credits2, 1, 1, 1)
    GameTooltip:AddLine(PallyPower_Credits3)
@@ -733,7 +845,8 @@ function PallyPower_ShowCredits()
 end
 
 function PallyPowerFrame_MouseDown(btnArg)
-  if ((not PallyPowerFrame.isLocked) or (PallyPowerFrame.isLocked == 0)) and (btnArg == "LeftButton") then 
+  local b = btnArg or arg1
+  if ((not PallyPowerFrame.isLocked) or (PallyPowerFrame.isLocked == 0)) and (b == "LeftButton") then 
     PallyPowerFrame:StartMoving()
     PallyPowerFrame.isMoving = true
   end
@@ -747,7 +860,8 @@ function PallyPowerFrame_MouseUp()
 end
 
 function PallyPowerBuffBar_MouseDown(btnArg)
-  if ((not PallyPowerBuffBar.isLocked) or (PallyPowerBuffBar.isLocked == 0)) and (btnArg == "LeftButton") then 
+  local b = btnArg or arg1
+  if ((not PallyPowerBuffBar.isLocked) or (PallyPowerBuffBar.isLocked == 0)) and (b == "LeftButton") then 
     PallyPowerBuffBar:StartMoving()
     PallyPowerBuffBar.isMoving = true
     PallyPowerBuffBar.startPosX = PallyPowerBuffBar:GetLeft()
@@ -759,10 +873,12 @@ function PallyPowerBuffBar_MouseUp()
   if PallyPowerBuffBar.isMoving then 
     PallyPowerBuffBar:StopMovingOrSizing()
     PallyPowerBuffBar.isMoving = false
-  end
-  if abs(PallyPowerBuffBar.startPosX - PallyPowerBuffBar:GetLeft()) < 2 and abs(PallyPowerBuffBar.startPosY - PallyPowerBuffBar:GetTop()) < 2 then 
-    PallyPowerFrame:Show()
-    PallyPower_UpdateUI()
+    if PallyPowerBuffBar.startPosX and PallyPowerBuffBar.startPosY then
+      if abs(PallyPowerBuffBar.startPosX - PallyPowerBuffBar:GetLeft()) < 2 and abs(PallyPowerBuffBar.startPosY - PallyPowerBuffBar:GetTop()) < 2 then 
+        PallyPowerFrame:Show()
+        PallyPower_UpdateUI()
+      end
+    end
   end
 end
 
@@ -770,13 +886,17 @@ function PallyPowerGridButton_OnLoad(btn)
 end
 
 function PallyPowerGridButton_OnClick(btn, mouseBtn)
-  local _, _, pnum, cls = string.find(btn:GetName(), "PallyPowerFramePlayer(.+)Class(.+)")
+  local button = btn or this
+  local clickBtn = mouseBtn or arg1
+  if not button or not button:GetName() then return end
+  local _, _, pnum, cls = string.find(button:GetName(), "PallyPowerFramePlayer(.+)Class(.+)")
+  if not pnum or not cls then return end
   pnum = pnum + 0
   cls = cls + 0
   local pname = getglobal("PallyPowerFramePlayer"..pnum.."Name"):GetText()
   if not PallyPower_CanControl(pname) then return false end
 
-  if mouseBtn == "RightButton" then
+  if clickBtn == "RightButton" then
     rawset(PallyPower_Assignments[pname], cls, -1)
     PallyPower_UpdateUI()
     PallyPower_SendMessage("ASSIGN "..pname.." "..cls.." -1")  
@@ -842,7 +962,7 @@ function PallyPower_NeedsBuff(cls, test)
   if test == 6 or test == -1 then return true end
   if (cls == 0 or cls == 1) and test == 0 then return false end
 
-  for pname, skills in PallyPower_Assignments do
+  for pname, skills in pairs(PallyPower_Assignments) do
     if AllPallys[pname] and (rawget(skills, cls) == test) then
       return false
     end
@@ -982,7 +1102,7 @@ function PallyPower_GetClassID(class, classToken)
   if classToken and ClassTokenMap[classToken] then
     return ClassTokenMap[classToken]
   end
-  for id, name in PallyPower_ClassID do
+  for id, name in pairs(PallyPower_ClassID) do
     if name == class then return id end
   end
   return -1
@@ -996,14 +1116,17 @@ function PallyPower_GetBuffTextureID(text)
     }
     return fileMap[text] or -2
   end
-  for id, name in BuffIcon do
+  for id, name in pairs(BuffIcon) do
     if name == text then return id end
   end
   return -2
 end
 
 function PallyPowerBuffButton_OnLoad(btn)
-  PallyPower_ApplyBackdrop(this, 8, 8, 2)
+  local target = btn or this
+  if target then
+    PallyPower_ApplyBackdrop(target, 8, 8, 2)
+  end
 end
 
 local function PP_IsInMySubgroup(unit)
@@ -1058,7 +1181,7 @@ function PallyPowerBuffButton_OnClick(btn, mousebtn)
     if spellInfo["lesser"] then
       castSpellName = spellInfo["lesser"]["spellName"]
       castLabel = "Blessing of "..bName
-      castDur = 5 * 60
+      castDur = 10 * 60
     elseif not spellInfo["lesserOnly"] and PP_Symbols <= 0 then
       PallyPower_ShowFeedback("No Symbol of Kings and no lesser blessing learned!", 1.0, 0.2, 0.2)
       return
@@ -1084,15 +1207,15 @@ function PallyPowerBuffButton_OnClick(btn, mousebtn)
   if not cdata then return end
 
   local targetUnit = nil
-  for unit, stats in cdata do
-    if (not useLesser or PP_IsInMySubgroup(unit)) and not rawget(stats, button.buffID) and not UnitIsDeadOrGhost(unit) and UnitIsVisible(unit) and CheckInteractDistance(unit, 4) then
+  for unit, stats in pairs(cdata) do
+    if not rawget(stats, button.buffID) and not UnitIsDeadOrGhost(unit) and UnitIsVisible(unit) and CheckInteractDistance(unit, 4) then
       targetUnit = unit
       break
     end
   end
 
   if not targetUnit then
-    for unit, stats in cdata do
+    for unit, stats in pairs(cdata) do
       if (not useLesser or PP_IsInMySubgroup(unit)) and not UnitIsDeadOrGhost(unit) and UnitIsVisible(unit) and CheckInteractDistance(unit, 4) then
         targetUnit = unit
         break
@@ -1151,21 +1274,23 @@ function PallyPowerBuffButton_OnLeave(btn)
   GameTooltip:Hide()
 end
 
-function PallyPower_StartScaling(mBtn)
-  if mBtn == "LeftButton" then
-    this:LockHighlight()
-    PallyPower.FrameToScale = this:GetParent()
-    PallyPower.ScalingWidth = this:GetParent():GetWidth() * PallyPower.FrameToScale:GetParent():GetEffectiveScale()
-    PallyPower.ScalingHeight = this:GetParent():GetHeight() * PallyPower.FrameToScale:GetParent():GetEffectiveScale()
+function PallyPower_StartScaling(mBtn, btnFrame)
+  local target = btnFrame or this
+  if mBtn == "LeftButton" and target then
+    target:LockHighlight()
+    PallyPower.FrameToScale = target:GetParent()
+    PallyPower.ScalingWidth = target:GetParent():GetWidth() * PallyPower.FrameToScale:GetParent():GetEffectiveScale()
+    PallyPower.ScalingHeight = target:GetParent():GetHeight() * PallyPower.FrameToScale:GetParent():GetEffectiveScale()
     PallyPower_ScalingFrame:Show()
   end
 end
 
-function PallyPower_StopScaling(mBtn)
+function PallyPower_StopScaling(mBtn, btnFrame)
+  local target = btnFrame or this
   if mBtn == "LeftButton" then
     PallyPower_ScalingFrame:Hide()
     PallyPower.FrameToScale = nil
-    this:UnlockHighlight()
+    if target then target:UnlockHighlight() end
   end
 end
 
@@ -1231,14 +1356,17 @@ function PallyPower_ShowFeedback(msg, r, g, b, a)
 end
 
 function PallyPowerGridButton_OnMouseWheel(btn, delta)
-  if not delta then delta = arg1 or 0 end
-  local _, _, pnum, cls = string.find(btn:GetName(), "PallyPowerFramePlayer(.+)Class(.+)")
+  local button = btn or this
+  local d = delta or arg1 or 0
+  if not button or not button:GetName() then return end
+  local _, _, pnum, cls = string.find(button:GetName(), "PallyPowerFramePlayer(.+)Class(.+)")
+  if not pnum or not cls then return end
   pnum = pnum + 0
   cls = cls + 0
   local pname = getglobal("PallyPowerFramePlayer"..pnum.."Name"):GetText()
   if not PallyPower_CanControl(pname) then return false end
 
-  if delta < 0 then
+  if d < 0 then
     PallyPower_PerformCycle(pname, cls)
   else
     PallyPower_PerformCycleBackwards(pname, cls)
@@ -1257,4 +1385,215 @@ function PallyPower_BarToggle()
       PallyPower_ShowFeedback(" Bar visible", 0.5, 1, 1, 1)
     end
   end
+end
+
+SlashCmdList["PALLYPOWER"] = function(msg)
+  PallyPower_SlashCommandHandler(msg)
+end
+
+local function PP_MakeSimpleBox(target, r, g, b, a)
+  if not target or target.ppBoxDone then return end
+  target.ppBoxDone = true
+  local bg = target:CreateTexture(nil, "BACKGROUND")
+  bg:SetDrawLayer("BACKGROUND", -8)
+  bg:SetAllPoints(target)
+  bg:SetTexture("Interface\\Buttons\\WHITE8X8")
+  bg:SetVertexColor(r or 0.05, g or 0.05, b or 0.05, a or 0.85)
+  target.ppBgTex = bg
+
+  local top = target:CreateTexture(nil, "BORDER")
+  top:SetPoint("TOPLEFT", target, "TOPLEFT", 0, 0)
+  top:SetPoint("TOPRIGHT", target, "TOPRIGHT", 0, 0)
+  top:SetHeight(2)
+  top:SetTexture("Interface\\Buttons\\WHITE8X8")
+  top:SetVertexColor(0.6, 0.55, 0.4, 0.9)
+
+  local bot = target:CreateTexture(nil, "BORDER")
+  bot:SetPoint("BOTTOMLEFT", target, "BOTTOMLEFT", 0, 0)
+  bot:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", 0, 0)
+  bot:SetHeight(2)
+  bot:SetTexture("Interface\\Buttons\\WHITE8X8")
+  bot:SetVertexColor(0.6, 0.55, 0.4, 0.9)
+
+  local left = target:CreateTexture(nil, "BORDER")
+  left:SetPoint("TOPLEFT", target, "TOPLEFT", 0, 0)
+  left:SetPoint("BOTTOMLEFT", target, "BOTTOMLEFT", 0, 0)
+  left:SetWidth(2)
+  left:SetTexture("Interface\\Buttons\\WHITE8X8")
+  left:SetVertexColor(0.6, 0.55, 0.4, 0.9)
+
+  local right = target:CreateTexture(nil, "BORDER")
+  right:SetPoint("TOPRIGHT", target, "TOPRIGHT", 0, 0)
+  right:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", 0, 0)
+  right:SetWidth(2)
+  right:SetTexture("Interface\\Buttons\\WHITE8X8")
+  right:SetVertexColor(0.6, 0.55, 0.4, 0.9)
+end
+
+local function PP_BindAll114()
+  if not IS_114 then return end
+  local mainF = _G and _G["PallyPowerFrame"] or getglobal("PallyPowerFrame")
+  if not mainF then return end
+
+  PallyPower_OnLoad(mainF)
+  PP_MakeSimpleBox(mainF, 0.05, 0.05, 0.05, 0.88)
+  PP_FixGridLines()
+  mainF:SetMovable(true)
+  mainF:EnableMouse(true)
+  mainF:SetClampedToScreen(true)
+  mainF:SetScript("OnMouseDown", function(self, btn)
+    if btn == "LeftButton" then
+      self:StartMoving()
+      self.isMoving = true
+    end
+  end)
+  mainF:SetScript("OnMouseUp", function(self)
+    if self.isMoving then
+      self:StopMovingOrSizing()
+      self.isMoving = false
+    end
+  end)
+  mainF:SetScript("OnHide", function(self)
+    if self.isMoving then
+      self:StopMovingOrSizing()
+      self.isMoving = false
+    end
+  end)
+
+  local fTitle = _G and _G["PallyPowerFrameTitle"] or getglobal("PallyPowerFrameTitle")
+  if fTitle then
+    fTitle:EnableMouse(true)
+    fTitle:SetScript("OnEnter", function(self) PallyPower_ShowCredits(self) end)
+    fTitle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    fTitle:SetScript("OnMouseDown", function(self, btn)
+      if btn == "LeftButton" then
+        mainF:StartMoving()
+        mainF.isMoving = true
+      end
+    end)
+    fTitle:SetScript("OnMouseUp", function()
+      if mainF.isMoving then
+        mainF:StopMovingOrSizing()
+        mainF.isMoving = false
+      end
+    end)
+    fTitle:SetScript("OnUpdate", function() PallyPowerGrid_Update() end)
+  end
+
+  local fResize = _G and _G["PallyPowerFrameResizeButton"] or getglobal("PallyPowerFrameResizeButton")
+  if fResize then
+    fResize:EnableMouse(true)
+    fResize:SetScript("OnMouseDown", function(self, btn) PallyPower_StartScaling(btn, self) end)
+    fResize:SetScript("OnMouseUp", function(self, btn) PallyPower_StopScaling(btn, self) end)
+  end
+
+  local bBar = _G and _G["PallyPowerBuffBar"] or getglobal("PallyPowerBuffBar")
+  if bBar then
+    bBar:SetMovable(true)
+    bBar:EnableMouse(true)
+    bBar:SetClampedToScreen(true)
+    bBar:SetScript("OnUpdate", function(self, elapsed) PallyPower_OnUpdate(elapsed) end)
+  end
+
+  local bTitle = _G and _G["PallyPowerBuffBarTitle"] or getglobal("PallyPowerBuffBarTitle")
+  if bTitle then
+    bTitle:EnableMouse(true)
+    bTitle:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    bTitle:SetScript("OnEnter", function(self) PallyPower_ShowCredits(self) end)
+    bTitle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    bTitle:SetScript("OnMouseDown", function(self, btn)
+      if btn == "LeftButton" and bBar then
+        bBar:StartMoving()
+        bBar.isMoving = true
+        bBar.startPosX = bBar:GetLeft()
+        bBar.startPosY = bBar:GetTop()
+      end
+    end)
+    bTitle:SetScript("OnMouseUp", function()
+      if bBar and bBar.isMoving then
+        bBar:StopMovingOrSizing()
+        bBar.isMoving = false
+        if bBar.startPosX and bBar.startPosY then
+          if math.abs(bBar.startPosX - bBar:GetLeft()) < 3 and math.abs(bBar.startPosY - bBar:GetTop()) < 3 then
+            if mainF:IsVisible() then
+              mainF:Hide()
+            else
+              mainF:Show()
+              PallyPower_UpdateUI()
+            end
+          end
+        end
+      end
+    end)
+  end
+
+  local bResize = _G and _G["PallyPowerBuffBarResizeButton"] or getglobal("PallyPowerBuffBarResizeButton")
+  if bResize then
+    bResize:EnableMouse(true)
+    bResize:SetScript("OnMouseDown", function(self, btn) PallyPower_StartScaling(btn, self) end)
+    bResize:SetScript("OnMouseUp", function(self, btn) PallyPower_StopScaling(btn, self) end)
+  end
+
+  local sFrame = _G and _G["PallyPower_ScalingFrame"] or getglobal("PallyPower_ScalingFrame")
+  if sFrame then
+    sFrame:SetScript("OnUpdate", function(self, elapsed) PallyPower_ScalingFrame_OnUpdate(elapsed) end)
+  end
+
+  local oFrame = _G and _G["PallyPower_OptionsFrame"] or getglobal("PallyPower_OptionsFrame")
+  if oFrame then
+    PP_MakeSimpleBox(oFrame, 0.05, 0.05, 0.05, 0.9)
+    oFrame:SetMovable(true)
+    oFrame:EnableMouse(true)
+    oFrame:SetScript("OnMouseDown", function(self, btn) if btn == "LeftButton" then self:StartMoving() end end)
+    oFrame:SetScript("OnMouseUp", function(self) self:StopMovingOrSizing() end)
+  end
+
+  for i = 1, 9 do
+    local b = _G and _G["PallyPowerBuffBarBuff"..i] or getglobal("PallyPowerBuffBarBuff"..i)
+    if b then
+      PP_MakeSimpleBox(b, 0.05, 0.05, 0.05, 0.7)
+      b:EnableMouse(true)
+      b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+      b:SetScript("OnClick", function(self, btn) PallyPowerBuffButton_OnClick(self, btn) end)
+      b:SetScript("OnEnter", function(self) PallyPowerBuffButton_OnEnter(self) end)
+      b:SetScript("OnLeave", function(self) PallyPowerBuffButton_OnLeave(self) end)
+    end
+  end
+
+  for p = 1, 12 do
+    local row = _G and _G["PallyPowerFramePlayer"..p] or getglobal("PallyPowerFramePlayer"..p)
+    if row then
+      row:EnableMouse(false)
+    end
+    for c = 0, 8 do
+      local gb = _G and _G["PallyPowerFramePlayer"..p.."Class"..c] or getglobal("PallyPowerFramePlayer"..p.."Class"..c)
+      if gb then
+        gb:EnableMouse(true)
+        gb:SetFrameLevel(mainF:GetFrameLevel() + 10)
+        gb:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        gb:EnableMouseWheel(true)
+        gb:SetScript("OnClick", function(self, btn) PallyPowerGridButton_OnClick(self, btn) end)
+        gb:SetScript("OnMouseWheel", function(self, delta) PallyPowerGridButton_OnMouseWheel(self, delta) end)
+      end
+    end
+  end
+end
+
+function PP_Init114()
+  PP_BindAll114()
+  PallyPower_ScanSpells()
+  PallyPower_ScanRaid()
+  PallyPower_UpdateUI()
+end
+
+if IS_114 then
+  local evFrame = CreateFrame("Frame")
+  evFrame:RegisterEvent("PLAYER_LOGIN")
+  evFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+  evFrame:SetScript("OnEvent", function()
+    PP_BindAll114()
+    PallyPower_ScanSpells()
+    PallyPower_ScanRaid()
+    PallyPower_UpdateUI()
+  end)
 end

@@ -1,6 +1,4 @@
-<Ui xmlns="http://blizzard.com" xmlns:xsi="http://w3.org" xsi:schemaLocation="http://blizzard.com..\FrameXML\UI.xsd">
-<Script file="localization.lua"/>
-<Script file="PallyPower.lua"/>
+<Ui>
 
 <Button name="PallyPowerResizeTemplate" virtual="true">
   <Size><AbsDimension x="16" y="16"/></Size>
@@ -39,11 +37,6 @@
 
 <Button name="PallyPowerBuffButtonTemplate" hidden="false" virtual="true">
   <Size><AbsDimension x="100" y="34"/></Size>
-  <Backdrop bgFile="Interface\Tooltips\UI-Tooltip-Background" edgeFile="Interface\Tooltips\UI-Tooltip-Border" tile="true">
-    <EdgeSize><AbsValue val="8"/></EdgeSize>
-    <TileSize><AbsValue val="8"/></TileSize>
-    <BackgroundInsets><AbsInset left="2" right="2" top="3" bottom="2"/></BackgroundInsets>
-  </Backdrop>
   <Layers>
     <Layer level="OVERLAY">
       <FontString name="$parentTime" inherits="GameFontHighlightSmall" text="15:00" justifyH="RIGHT">
@@ -73,86 +66,86 @@
 </Button>
 	<Frame name="UserTemplate" hidden="false" virtual="true">
 	   <Size>
-	     <AbsDimension x="632" y="70" />
+	     <AbsDimension x="632" y="80" />
 	   </Size>
 		<Layers>
 	   <Layer level="OVERLAY">
-				<FontString name="$parentName" inherits="GameFontNormal" text="SomePally$parent" justifyH="LEFT">
-				  <Size><AbsDimension x="632" y="18"/></Size>
-					<Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="2" y="-2"/></Offset></Anchor></Anchors>
+				<FontString name="$parentName" inherits="GameFontNormalLarge" text="SomePally$parent" justifyH="LEFT">
+				  <Size><AbsDimension x="632" y="22"/></Size>
+					<Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="2" y="-3"/></Offset></Anchor></Anchors>
 				</FontString>
-				<FontString name="$parentSymbols" inherits="GameFontHighlightSmall" text="999" justifyH="RIGHT">
-				  <Size><AbsDimension x="50" y="18"/></Size>
+				<FontString name="$parentSymbols" inherits="GameFontHighlight" text="999" justifyH="RIGHT">
+				  <Size><AbsDimension x="50" y="22"/></Size>
 					<Anchors>
 						<Anchor point="TOPRIGHT" relativePoint="TOPLEFT">
-						  <Offset><AbsDimension x="120" y="-2"/></Offset>
+						  <Offset><AbsDimension x="122" y="-3"/></Offset>
 						</Anchor>
 					</Anchors>
 				</FontString>
         <Texture file="Interface\Icons\Spell_Holy_SealOfWisdom" name="$parentIcon0">
           <Size><AbsDimension x="23" y="23"/></Size>
-					<Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="2" y="-20"/></Offset></Anchor></Anchors>
+					<Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="2" y="-28"/></Offset></Anchor></Anchors>
         </Texture>
         <Texture file="Interface\Icons\Spell_Holy_FistOfJustice" name="$parentIcon1">
           <Size><AbsDimension x="23" y="23"/></Size>
-					<Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="44" y="-20"/></Offset></Anchor></Anchors>
+					<Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="44" y="-28"/></Offset></Anchor></Anchors>
         </Texture>
         <Texture file="Interface\Icons\Spell_Holy_SealOfSalvation" name="$parentIcon2">
           <Size><AbsDimension x="23" y="23"/></Size>
-					<Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="86" y="-20"/></Offset></Anchor></Anchors>
+					<Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="86" y="-28"/></Offset></Anchor></Anchors>
         </Texture>
         <Texture file="Interface\Icons\Spell_Holy_PrayerOfHealing02" name="$parentIcon3">
           <Size><AbsDimension x="23" y="23"/></Size>
-					<Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="2" y="-45"/></Offset></Anchor></Anchors>
+					<Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="2" y="-54"/></Offset></Anchor></Anchors>
         </Texture>
         <Texture file="Interface\Icons\Spell_Magic_MageArmor" name="$parentIcon4">
           <Size><AbsDimension x="23" y="23"/></Size>
-					<Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="44" y="-45"/></Offset></Anchor></Anchors>
+					<Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="44" y="-54"/></Offset></Anchor></Anchors>
         </Texture>
         <Texture file="Interface\Icons\Spell_Nature_LightningShield" name="$parentIcon5">
           <Size><AbsDimension x="23" y="23"/></Size>
-					<Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="86" y="-45"/></Offset></Anchor></Anchors>
+					<Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="86" y="-54"/></Offset></Anchor></Anchors>
         </Texture>
         <Texture name="$parentLine" file="Interface\Tooltips\UI-Tooltip-Background" hidden="false">
 					<Size><AbsDimension x="632" y="2"/></Size>
 					<Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="0" y="2"/></Offset></Anchor></Anchors>
 				</Texture>				
         <Texture name="$parentLine2" file="Interface\Tooltips\UI-Tooltip-Background" hidden="false">
-					<Size><AbsDimension x="2" y="70"/></Size>
+					<Size><AbsDimension x="2" y="80"/></Size>
 					<Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="128" y="0"/></Offset></Anchor></Anchors>
 				</Texture>				
         <Texture name="$parentLine3" file="Interface\Tooltips\UI-Tooltip-Background" hidden="false">
-					<Size><AbsDimension x="2" y="70"/></Size>
+					<Size><AbsDimension x="2" y="80"/></Size>
 					<Anchors><Anchor point="TOPLEFT" relativeTo="$parentLine2"><Offset><AbsDimension x="56" y="0"/></Offset></Anchor></Anchors>
 				</Texture>				
         <Texture name="$parentLine4" file="Interface\Tooltips\UI-Tooltip-Background" hidden="false">
-					<Size><AbsDimension x="2" y="70"/></Size>
+					<Size><AbsDimension x="2" y="80"/></Size>
 					<Anchors><Anchor point="TOPLEFT" relativeTo="$parentLine3"><Offset><AbsDimension x="56" y="0"/></Offset></Anchor></Anchors>
 				</Texture>				
         <Texture name="$parentLine5" file="Interface\Tooltips\UI-Tooltip-Background" hidden="false">
-					<Size><AbsDimension x="2" y="70"/></Size>
+					<Size><AbsDimension x="2" y="80"/></Size>
 					<Anchors><Anchor point="TOPLEFT" relativeTo="$parentLine4"><Offset><AbsDimension x="56" y="0"/></Offset></Anchor></Anchors>
 				</Texture>				
         <Texture name="$parentLine6" file="Interface\Tooltips\UI-Tooltip-Background" hidden="false">
-					<Size><AbsDimension x="2" y="70"/></Size>
+					<Size><AbsDimension x="2" y="80"/></Size>
 					<Anchors><Anchor point="TOPLEFT" relativeTo="$parentLine5"><Offset><AbsDimension x="56" y="0"/></Offset></Anchor></Anchors>
 				</Texture>				
         <Texture name="$parentLine7" file="Interface\Tooltips\UI-Tooltip-Background" hidden="false">
-					<Size><AbsDimension x="2" y="70"/></Size>
+					<Size><AbsDimension x="2" y="80"/></Size>
 					<Anchors><Anchor point="TOPLEFT" relativeTo="$parentLine6"><Offset><AbsDimension x="56" y="0"/></Offset></Anchor></Anchors>
 				</Texture>				
         <Texture name="$parentLine8" file="Interface\Tooltips\UI-Tooltip-Background" hidden="false">
-					<Size><AbsDimension x="2" y="70"/></Size>
+					<Size><AbsDimension x="2" y="80"/></Size>
 					<Anchors><Anchor point="TOPLEFT" relativeTo="$parentLine7"><Offset><AbsDimension x="56" y="0"/></Offset></Anchor></Anchors>
 				</Texture>				
         <Texture name="$parentLine9" file="Interface\Tooltips\UI-Tooltip-Background" hidden="false">
-					<Size><AbsDimension x="2" y="70"/></Size>
+					<Size><AbsDimension x="2" y="80"/></Size>
 					<Anchors><Anchor point="TOPLEFT" relativeTo="$parentLine8"><Offset><AbsDimension x="56" y="0"/></Offset></Anchor></Anchors>
 				</Texture>				
         <Texture name="$parentLine10" file="Interface\Tooltips\UI-Tooltip-Background" hidden="false">
-					<Size><AbsDimension x="2" y="70"/></Size>
+					<Size><AbsDimension x="2" y="80"/></Size>
 					<Anchors><Anchor point="TOPLEFT" relativeTo="$parentLine9"><Offset><AbsDimension x="56" y="0"/></Offset></Anchor></Anchors>
-				</Texture>				
+				</Texture>
 				<FontString name="$parentSkill0" inherits="GameFontNormalSmall" text="" justifyH="LEFT">
 				  <Size><AbsDimension x="24" y="23"/></Size>
 					<Anchors><Anchor point="TOPLEFT" relativeTo="$parentIcon0" relativePoint="TOPRIGHT"><Offset><AbsDimension x="1" y="0"/></Offset></Anchor></Anchors>
@@ -181,7 +174,7 @@
 		</Layers>
 		<Frames>
 		  <Button name="$parentClass0" inherits="BuffGridButtonTemplate">
-		    <Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="130" y="-7"/></Offset></Anchor></Anchors>
+		    <Anchors><Anchor point="TOPLEFT"><Offset><AbsDimension x="130" y="-12"/></Offset></Anchor></Anchors>
 		  </Button>
 		  <Button name="$parentClass1" inherits="BuffGridButtonTemplate">
 		    <Anchors><Anchor point="TOPLEFT" relativeTo="$parentClass0" relativePoint="TOPRIGHT"><Offset><AbsDimension x="2" y="0"/></Offset></Anchor></Anchors>
@@ -276,11 +269,6 @@
 				<Offset><AbsDimension x="400" y="400"/></Offset>
 			</Anchor>
 		</Anchors>
- 		<Backdrop bgFile="Interface\Tooltips\UI-Tooltip-Background" edgeFile="Interface\Tooltips\UI-Tooltip-Border" tile="true">
-			<EdgeSize><AbsValue val="16"/></EdgeSize>
-			<TileSize><AbsValue val="16"/></TileSize>
-			<BackgroundInsets><AbsInset left="5" right="5" top="5" bottom="5"/></BackgroundInsets>
-		</Backdrop>
 		<Layers>
 			<Layer level="ARTWORK">
         <Texture name="$parentLine2" file="Interface\Tooltips\UI-Tooltip-Background" hidden="false">
@@ -451,11 +439,6 @@
 	<Frame name="PallyPower_OptionsFrame" hidden="true" toplevel="true" frameStrata="LOW" enableMouse="true" movable="true" parent="UIParent">
 		<Size><AbsDimension x="300" y="300"/></Size>
 		<Anchors><Anchor point="CENTER" relativeTo="UIParent" relativePoint="CENTER"/></Anchors>
- 		<Backdrop bgFile="Interface\Tooltips\UI-Tooltip-Background" edgeFile="Interface\Tooltips\UI-Tooltip-Border" tile="true">
-			<EdgeSize><AbsValue val="16"/></EdgeSize>
-			<TileSize><AbsValue val="16"/></TileSize>
-			<BackgroundInsets><AbsInset left="5" right="5" top="5" bottom="5"/></BackgroundInsets>
-		</Backdrop>
     <Layers>
       <Layer level="OVERLAY">
 				<FontString name="$parentTitle" inherits="GameFontNormal" text="PALLYPOWER_OPTIONS_TITLE" justifyH="CENTER">
@@ -560,7 +543,7 @@
       </CheckButton>
     </Frames>
     <Scripts>
-      <OnLoad>this:SetBackdropColor(0.0, 0.0, 0.0, 0.5);</OnLoad>
+      <OnLoad>if PallyPower_ApplyBackdrop then PallyPower_ApplyBackdrop(this, 16, 16, 5) end</OnLoad>
     </Scripts>
   </Frame>
 </Ui>

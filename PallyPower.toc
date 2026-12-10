@@ -1,8 +1,11 @@
-## Interface: 11200
+## Interface: 11200, 11404, 11503
 ## Title: PallyPower
 ## Author: StephenWine
-## Version: 1.13
+## Version: 1.14
 ## DefaultState: Enabled
 ## LoadOnDemand: 0
 ## SavedVariablesPerCharacter: PP_PerUser,PallyPower_Assignments,PP_SavedTimers
+localization.lua
+PallyPower_112.lua
 PallyPower.xml
+PallyPower_114.lua
