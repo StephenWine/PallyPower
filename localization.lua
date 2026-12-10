@@ -1,4 +1,4 @@
-PallyPower_Version = "1.13"
+PallyPower_Version = "StonePower 1.0"
 SLASH_PALLYPOWER1 = "/pp"
 SLASH_PALLYPOWER2 = "/pallypower"
 
@@ -27,8 +27,8 @@ PallyPower_Dead = "Dead: "
 
 PallyPower_BuffBarTitle = "Pally Buffs (%d)"
 
-PallyPower_Credits1 = "Pally Power - 1.12 & 1.14 Cross-Faction"
-PallyPower_Credits2 = "Version "..PallyPower_Version
+PallyPower_Credits1 = "StonePower - 1.12 & 1.14 Cross-Faction"
+PallyPower_Credits2 = PallyPower_Version
 PallyPower_Credits3 = ""
 PallyPower_Credits4 = "Originally by Sneakyfoot & Aznamir"
 PallyPower_Credits5 = "Updated by StephenWine"

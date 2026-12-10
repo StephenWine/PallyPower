@@ -352,6 +352,14 @@ function PallyPower_SlashCommandHandler(msg)
     PallyPower_Report()
     return true
   end
+  if (msg == "ver" or msg == "version") then
+    PP_VerList = {}
+    PP_VerList[UnitName("player")] = PallyPower_Version .. " (1.12)"
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99[StonePower] Verzio ellenorzes kuldese...|r")
+    DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00[StonePower]|r " .. UnitName("player") .. ": " .. PallyPower_Version .. " (1.12)")
+    PallyPower_SendMessage("VERCHECK")
+    return true
+  end
   if PallyPowerFrame:IsVisible() then
     PallyPowerFrame:Hide()
   else
@@ -755,6 +763,16 @@ function PallyPower_ParseMessage(sender, msg)
   sender = PP_StripRealm(sender)
   local pname = UnitName("player")
   if sender and not (sender == pname) then
+    if msg == "VERCHECK" then
+      PallyPower_SendMessage("VERREPLY " .. PallyPower_Version .. " (1.12)")
+    end
+    if string.find(msg, "^VERREPLY ") then
+      local _, _, verInfo = string.find(msg, "^VERREPLY (.*)")
+      if PP_VerList then
+        PP_VerList[sender] = verInfo or PallyPower_Version
+      end
+      DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00[StonePower]|r " .. sender .. ": " .. (verInfo or "?"))
+    end
     if msg == "REQ" then
       PallyPower_SendSelf()
       if PallyPower_CanControl(pname) and PallyPower_Assignments[sender] then

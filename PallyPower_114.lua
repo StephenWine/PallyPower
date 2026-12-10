@@ -1002,7 +1002,12 @@ local function PP_ParseMessage114(sender, msg)
   local pname = UnitName("player")
   if not sender or sender == pname then return end
 
-  if msg == "REQ" then
+  if msg == "VERCHECK" then
+    PP_SendMessage("VERREPLY " .. PallyPower_Version .. " (1.14)")
+  elseif string.find(msg, "^VERREPLY ") then
+    local verInfo = string.match(msg, "^VERREPLY (.*)")
+    DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00[StonePower]|r " .. sender .. ": " .. (verInfo or "?"))
+  elseif msg == "REQ" then
     PP_SendSelf()
     if PP_CanControl(pname) and PallyPower_Assignments[sender] then
       for cls = 0, 8 do
@@ -1137,6 +1142,12 @@ SlashCmdList["PALLYPOWER"] = function(msg)
   if not MainFrame then PP_BuildUI114() end
   if msg == "debug" then
     PP_DebugEnabled = not PP_DebugEnabled
+    return
+  end
+  if msg == "ver" or msg == "version" then
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99[StonePower] Verzio ellenorzes kuldese...|r")
+    DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00[StonePower]|r " .. UnitName("player") .. ": " .. PallyPower_Version .. " (1.14)")
+    PP_SendMessage("VERCHECK")
     return
   end
   if MainFrame:IsVisible() then
