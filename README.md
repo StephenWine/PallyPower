@@ -1,6 +1,6 @@
 # PallyPower
 
-Made for WoW version 1.12 and 1.14 servers with cross-faction enabled.
+Designed for WoW 1.12 and 1.14 servers with cross-faction support enabled.
 
 **Main assignment UI frame:**
 
@@ -27,9 +27,10 @@ Made for WoW version 1.12 and 1.14 servers with cross-faction enabled.
 
 ## Features
 
-- **Shaman class:** Added for cross-faction compatibility (including full UI grid and localization support).
-- **Buff timers:** Remain visible after disconnecting or reloading the UI.
-- **Blessing spam on GCD:** Fixed an issue where players out of range were incorrectly marked as buffed, preventing them from receiving the blessing again through the addon. You can now correctly rebuff players who missed the initial cast.
-- **Talent display:** Improved talent formatting for better clarity, displayed as Blessing (+Talent) (e.g. Blessing icon (+5)).
-- **Battleground & Raid support:** Instant roster scanning when entering battlegrounds or raids, ensuring the buff bar appears immediately without scan delays.
-- **Party & reagent-free buffing:** Automatically falls back to 5-minute single-target blessings when out of Symbol of Kings (or before learning Greater Blessings), and allows right-clicking any buff button to cast lesser blessings on your own party/subgroup.
+- ** Dual-Client Compatibility (1.12 & 1.14): Split into dedicated client modules (PallyPower_112.lua and PallyPower_114.lua) with seamless cross-client synchronization across parties, raids, battlegrounds, and separate instances.
+- ** Shaman Class Support: Added for cross-faction compatibility, including full UI grid columns and localization.
+- ** Persistent Buff Timers: Active blessing timers remain visible even after disconnecting or reloading the UI.
+- ** Reagent Tracking & Instant Sync: Displays remaining Symbol of Kings counts for all Paladins in the group and immediately syncs assignments across zones and battlegrounds.
+- ** Smart Rebuffing on GCD: Out-of-range players are no longer falsely marked as buffed, allowing you to quickly rebuff players who missed the initial cast.
+- ** Clear Talent Display: Improved talent formatting alongside blessing icons (e.g., +5).
+- ** Party & Reagent-Free Buffing: Automatically falls back to single-target blessings when out of Symbol of Kings (or before learning Greater Blessings), and allows right-clicking any buff button to cast lesser blessings across your party, raid, or battleground.
