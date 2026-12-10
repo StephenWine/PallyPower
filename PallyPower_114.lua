@@ -367,7 +367,15 @@ local function PP_IsInMySubgroup(unit)
   return false
 end
 
-local function PP_CastBuff(button, mouseBtn)
+local function PP_PrepareCast(button, mouseBtn)
+  if InCombatLockdown() then
+    PP_ShowFeedback("Combat kozben nem valthato celpont!", 1, 0.2, 0.2)
+    return
+  end
+  button:SetAttribute("type", nil)
+  button:SetAttribute("spell", nil)
+  button:SetAttribute("unit", nil)
+
   local pname = UnitName("player")
   local spellInfo = AllPallys[pname] and AllPallys[pname][button.buffID]
   if not spellInfo then return end
@@ -424,7 +432,10 @@ local function PP_CastBuff(button, mouseBtn)
     spellLabel = castLabel,
     duration = castDur,
   }
-  CastSpellByName(castSpellName, targetUnit)
+
+  button:SetAttribute("type", "spell")
+  button:SetAttribute("spell", castSpellName)
+  button:SetAttribute("unit", targetUnit)
 end
 local MainFrame, BuffBarFrame, OptionsFrame
 local PlayerRows = {}
@@ -527,16 +538,24 @@ end
 local function PP_BuildUI114()
   if MainFrame then return end
 
-  MainFrame = CreateFrame("Frame", "PP114_MainFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+   MainFrame = CreateFrame("Frame", "PP114_MainFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
   MainFrame:SetSize(654, 180)
-  MainFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+  if PP_PerUser.mainPos then
+    MainFrame:SetPoint(PP_PerUser.mainPos[1], UIParent, PP_PerUser.mainPos[2], PP_PerUser.mainPos[3], PP_PerUser.mainPos[4])
+  else
+    MainFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+  end
   MainFrame:SetFrameStrata("MEDIUM")
   MainFrame:SetMovable(true)
   MainFrame:EnableMouse(true)
   MainFrame:SetClampedToScreen(true)
   MainFrame:RegisterForDrag("LeftButton")
   MainFrame:SetScript("OnDragStart", MainFrame.StartMoving)
-  MainFrame:SetScript("OnDragStop", MainFrame.StopMovingOrSizing)
+  MainFrame:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local point, _, relPoint, x, y = self:GetPoint()
+    PP_PerUser.mainPos = { point, relPoint, x, y }
+  end)
   MainFrame:Hide()
   PP_StyleBox(MainFrame, 0.88)
 
@@ -719,9 +738,13 @@ local function PP_BuildUI114()
       classBtns = classBtns,
     }
   end
-  BuffBarFrame = CreateFrame("Frame", "PP114_BuffBar", UIParent)
+   BuffBarFrame = CreateFrame("Frame", "PP114_BuffBar", UIParent)
   BuffBarFrame:SetSize(110, 32)
-  BuffBarFrame:SetPoint("LEFT", UIParent, "LEFT", 20, 0)
+  if PP_PerUser.barPos then
+    BuffBarFrame:SetPoint(PP_PerUser.barPos[1], UIParent, PP_PerUser.barPos[2], PP_PerUser.barPos[3], PP_PerUser.barPos[4])
+  else
+    BuffBarFrame:SetPoint("LEFT", UIParent, "LEFT", 20, 0)
+  end
   BuffBarFrame:SetFrameStrata("LOW")
   BuffBarFrame:SetMovable(true)
   BuffBarFrame:EnableMouse(true)
@@ -742,6 +765,8 @@ local function PP_BuildUI114()
   end)
   titleBtn:SetScript("OnDragStop", function()
     BuffBarFrame:StopMovingOrSizing()
+    local point, _, relPoint, x, y = BuffBarFrame:GetPoint()
+    PP_PerUser.barPos = { point, relPoint, x, y }
   end)
   titleBtn:SetScript("OnClick", function()
     if MainFrame:IsVisible() then
@@ -760,10 +785,11 @@ local function PP_BuildUI114()
   titleBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
   for i = 1, 9 do
-    local b = CreateFrame("Button", nil, BuffBarFrame, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    local tpl = BackdropTemplateMixin and "SecureActionButtonTemplate,BackdropTemplate" or "SecureActionButtonTemplate"
+    local b = CreateFrame("Button", "PP114_BuffBtn" .. i, BuffBarFrame, tpl)
     b:SetSize(100, 34)
     b:SetPoint("TOPLEFT", BuffBarFrame, "TOPLEFT", 5, -25 - ((i - 1) * 34))
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp", "LeftButtonDown", "RightButtonDown")
     PP_StyleBox(b, 0.5)
 
     local cIc = b:CreateTexture(nil, "ARTWORK")
@@ -784,8 +810,8 @@ local function PP_BuildUI114()
     nFs:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -5, 4)
     b.countText = nFs
 
-    b:SetScript("OnClick", function(self, mouseBtn)
-      PP_CastBuff(self, mouseBtn)
+    b:SetScript("PreClick", function(self, mouseBtn)
+      PP_PrepareCast(self, mouseBtn)
     end)
     b:SetScript("OnEnter", function(self)
       if not self.classID or not self.buffID then return end
@@ -1073,6 +1099,7 @@ local function PP_ParseMessage114(sender, msg)
 end
 
 local ev = CreateFrame("Frame")
+ev:RegisterEvent("VARIABLES_LOADED")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("PLAYER_ENTERING_WORLD")
 ev:RegisterEvent("SPELLS_CHANGED")
@@ -1083,7 +1110,16 @@ ev:RegisterEvent("UNIT_SPELLCAST_FAILED")
 ev:RegisterEvent("UNIT_SPELLCAST_INTERRUPTED")
 
 ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
-  if event == "PLAYER_LOGIN" then
+  if event == "VARIABLES_LOADED" then
+    if MainFrame and PP_PerUser.mainPos then
+      MainFrame:ClearAllPoints()
+      MainFrame:SetPoint(PP_PerUser.mainPos[1], UIParent, PP_PerUser.mainPos[2], PP_PerUser.mainPos[3], PP_PerUser.mainPos[4])
+    end
+    if BuffBarFrame and PP_PerUser.barPos then
+      BuffBarFrame:ClearAllPoints()
+      BuffBarFrame:SetPoint(PP_PerUser.barPos[1], UIParent, PP_PerUser.barPos[2], PP_PerUser.barPos[3], PP_PerUser.barPos[4])
+    end
+  elseif event == "PLAYER_LOGIN" then
     if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
       C_ChatInfo.RegisterAddonMessagePrefix(PP_PREFIX)
     end
